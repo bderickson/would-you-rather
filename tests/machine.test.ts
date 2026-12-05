@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { initialState, reduce } from '../src/duo/machine';
+import { initialState, reduce, score } from '../src/duo/machine';
+import { ROUNDS } from '../src/game/types';
 import type { DuoEvent, DuoMessage, DuoState, Seat } from '../src/duo/types';
 
 const host: Seat = { playerId: 'h', name: 'Brian', role: 'host', joinedAt: 1, bankVersion: 'v1', buildTime: 100 };
@@ -89,6 +90,17 @@ describe('bank mismatch', () => {
   });
 });
 
+/** Plays one round on the host: my pick, the guest's pick, reveal done. */
+const hostRound = (h: DuoState, round: number, mine: 'a' | 'b', theirs: 'a' | 'b') =>
+  run(h, { type: 'pick', side: mine }, msg('g', { t: 'pick', round, side: theirs }), { type: 'revealDone' }).state;
+
+/** Host plays all ten rounds; `matches` of them match. */
+function finished(matches = 10) {
+  let { h } = started();
+  for (let round = 0; round < ROUNDS; round++) h = hostRound(h, round, 'a', round < matches ? 'a' : 'b');
+  return h;
+}
+
 describe('playing', () => {
   test('host cannot start without the guest present', () => {
     const { state, out } = run(initialState(host), { type: 'start', seed: 1 });
@@ -102,6 +114,13 @@ describe('playing', () => {
     expect(g.phase).toBe('picking');
     expect(g.game).toEqual(h.game);
     expect(h.game).toEqual({ seed: 42, difficulty: 'easy', bankVersion: 'v1' });
+    expect(h.results).toEqual([]);
+  });
+
+  test('start carries questionIds into the game', () => {
+    const h = run(initialState(host), both, { type: 'start', seed: 3, questionIds: ['q1', 'q2'] });
+    expect(h.state.game).toEqual({ seed: 3, difficulty: 'easy', bankVersion: 'v1', questionIds: ['q1', 'q2'] });
+    expect(h.out).toEqual([{ t: 'start', game: h.state.game }]);
   });
 
   test('a local pick is recorded once and sent', () => {
@@ -111,16 +130,14 @@ describe('playing', () => {
     expect(r.out).toEqual([{ t: 'pick', round: 0, side: 'a' }]);
   });
 
-  test('crossed picks reach the same result on both phones', () => {
+  test('both picks in → reveal and the result is recorded, mirrored on each phone', () => {
     const { h, g } = started();
     const h2 = run(h, { type: 'pick', side: 'a' }, msg('g', { t: 'pick', round: 0, side: 'b' }));
     const g2 = run(g, { type: 'pick', side: 'b' }, msg('h', { t: 'pick', round: 0, side: 'a' }));
     expect(h2.state.phase).toBe('reveal');
     expect(g2.state.phase).toBe('reveal');
-    expect(h2.state.last).toEqual({ round: 0, mine: 'a', theirs: 'b' });
-    expect(g2.state.last).toEqual({ round: 0, mine: 'b', theirs: 'a' });
-    expect(run(h2.state, { type: 'revealDone' }).state.phase).toBe('miss');
-    expect(run(g2.state, { type: 'revealDone' }).state.phase).toBe('miss');
+    expect(h2.state.results).toEqual([{ round: 0, mine: 'a', theirs: 'b' }]);
+    expect(g2.state.results).toEqual([{ round: 0, mine: 'b', theirs: 'a' }]);
   });
 
   test('peer pick arriving first, then local pick, also reveals', () => {
@@ -135,62 +152,78 @@ describe('playing', () => {
     expect(r.state.peerPick).toBe('a');
   });
 
-  test('a match advances the round and streak', () => {
+  test('a match advances to the next round', () => {
     const { h } = started();
-    const r = run(h, { type: 'pick', side: 'a' }, msg('g', { t: 'pick', round: 0, side: 'a' }), { type: 'revealDone' });
-    expect(r.state).toMatchObject({ phase: 'picking', round: 1, streak: 1, myPick: null, peerPick: null });
+    expect(hostRound(h, 0, 'a', 'a')).toMatchObject({ phase: 'picking', round: 1, myPick: null, peerPick: null });
   });
 
-  test('five matches on easy win', () => {
-    let { h } = started();
-    for (let round = 0; round < 5; round++) {
-      h = run(h, { type: 'pick', side: 'b' }, msg('g', { t: 'pick', round, side: 'b' }), { type: 'revealDone' }).state;
-    }
-    expect(h.phase).toBe('win');
-    expect(h.streak).toBe(5);
+  test('a mismatch continues to the next round', () => {
+    const { h } = started();
+    const r = hostRound(h, 0, 'a', 'b');
+    expect(r).toMatchObject({ phase: 'picking', round: 1, myPick: null, peerPick: null });
+    expect(r.results).toHaveLength(1);
   });
 
-  test('a miss keeps the reached streak for the miss screen; retry resets it and continues at the next round', () => {
-    const { h, g } = started();
-    const h1 = run(h, { type: 'pick', side: 'a' }, msg('g', { t: 'pick', round: 0, side: 'a' }), { type: 'revealDone' });
-    const h2 = run(h1.state, { type: 'pick', side: 'a' }, msg('g', { t: 'pick', round: 1, side: 'b' }), { type: 'revealDone' });
-    expect(h2.state).toMatchObject({ phase: 'miss', streak: 1, round: 1 });
-    const h3 = run(h2.state, { type: 'retry' });
-    expect(h3.out).toEqual([{ t: 'retry', round: 2 }]);
-    expect(h3.state).toMatchObject({ phase: 'picking', round: 2, streak: 0, myPick: null, peerPick: null });
-    const g3 = run({ ...g, phase: 'miss', streak: 1 }, msg('h', { t: 'retry', round: 2 }));
-    expect(g3.state).toMatchObject({ phase: 'picking', round: 2, streak: 0 });
+  test('after ten rounds the game is done with every result', () => {
+    const h = finished(7);
+    expect(h.phase).toBe('done');
+    expect(h.results).toHaveLength(10);
+    expect(score(h.results)).toBe(7);
+    expect(h.round).toBe(9);
   });
 
-  test('guest cannot retry, start or change difficulty', () => {
+  test('a peer pick for the next round during a mismatch reveal is kept', () => {
+    const { h } = started();
+    const r = run(
+      h,
+      { type: 'pick', side: 'a' },
+      msg('g', { t: 'pick', round: 0, side: 'b' }),
+      msg('g', { t: 'pick', round: 1, side: 'a' }),
+      { type: 'revealDone' },
+    );
+    expect(r.state).toMatchObject({ phase: 'picking', round: 1, peerPick: 'a', nextPick: null });
+  });
+
+  test('guest cannot start, change difficulty, or choose next', () => {
     const { g } = started();
-    for (const ev of [{ type: 'retry' }, { type: 'start', seed: 1 }, { type: 'setDifficulty', difficulty: 'hard' }] as DuoEvent[]) {
+    for (const ev of [{ type: 'start', seed: 1 }, { type: 'setDifficulty', difficulty: 'hard' }, { type: 'next', seed: 1 }] as DuoEvent[]) {
       expect(run(g, ev).out).toEqual([]);
     }
   });
 
   test('a late pick from an earlier round is ignored', () => {
     const { g } = started();
-    const g1 = run(g, msg('h', { t: 'retry', round: 4 }));
-    const g2 = run(g1.state, msg('h', { t: 'pick', round: 3, side: 'a' }));
+    const g1 = { ...g, round: 4 };
+    const g2 = run(g1, msg('h', { t: 'pick', round: 3, side: 'a' }));
     expect(g2.state.peerPick).toBeNull();
   });
 
+  test('next and replay are ignored before the game is done', () => {
+    const { h } = started();
+    expect(run(h, { type: 'next', seed: 7 }).out).toEqual([]);
+    expect(run(h, { type: 'replay', seed: 7 }).out).toEqual([]);
+  });
+
   test('next bumps the difficulty and starts a new game; hard stays hard', () => {
-    let { h } = started();
-    for (let round = 0; round < 5; round++) h = run(h, { type: 'pick', side: 'a' }, msg('g', { t: 'pick', round, side: 'a' }), { type: 'revealDone' }).state;
-    const n = run(h, { type: 'next', seed: 7 });
-    expect(n.state).toMatchObject({ phase: 'picking', round: 0, streak: 0, difficulty: 'medium' });
-    expect(n.out).toEqual([{ t: 'start', game: { seed: 7, difficulty: 'medium', bankVersion: 'v1' } }]);
-    const hardWin = { ...n.state, difficulty: 'hard' as const, game: { ...n.state.game!, difficulty: 'hard' as const }, phase: 'win' as const };
-    expect(run(hardWin, { type: 'next', seed: 8 }).state.difficulty).toBe('hard');
+    const h = finished();
+    const n = run(h, { type: 'next', seed: 7, questionIds: ['x'] });
+    expect(n.state).toMatchObject({ phase: 'picking', round: 0, results: [], difficulty: 'medium' });
+    expect(n.out).toEqual([{ t: 'start', game: { seed: 7, difficulty: 'medium', bankVersion: 'v1', questionIds: ['x'] } }]);
+    const hardDone = { ...h, difficulty: 'hard' as const, game: { ...h.game!, difficulty: 'hard' as const } };
+    expect(run(hardDone, { type: 'next', seed: 8 }).state.difficulty).toBe('hard');
   });
 
   test('replay keeps the difficulty with a new seed', () => {
-    const { h } = started();
-    const won = { ...h, phase: 'win' as const };
-    const r = run(won, { type: 'replay', seed: 9 });
+    const r = run(finished(), { type: 'replay', seed: 9 });
     expect(r.state.game).toEqual({ seed: 9, difficulty: 'easy', bankVersion: 'v1' });
+    expect(r.state.results).toEqual([]);
+  });
+
+  test('the guest follows a new start after done', () => {
+    const { g } = started();
+    const done = { ...g, phase: 'done' as const, results: [{ round: 0, mine: 'a' as const, theirs: 'b' as const }] };
+    const r = run(done, msg('h', { t: 'start', game: { seed: 5, difficulty: 'medium', bankVersion: 'v1' } }));
+    expect(r.state).toMatchObject({ phase: 'picking', round: 0, results: [], difficulty: 'medium' });
   });
 });
 
@@ -209,13 +242,22 @@ describe('connection and sync', () => {
     expect(r.out).toEqual([{ t: 'sync-request' }]);
   });
 
-  test('sync-request is answered with full state including my pick', () => {
+  test('sync-request is answered with full state including my pick and results', () => {
     const { h } = started();
-    const r = run(h, { type: 'pick', side: 'b' }, msg('g', { t: 'sync-request' }));
-    expect(r.out.at(-1)).toEqual({ t: 'sync', game: h.game, difficulty: 'easy', round: 0, streak: 0, phase: 'picking', pick: 'b', last: null });
+    const h1 = hostRound(h, 0, 'a', 'b');
+    const r = run(h1, { type: 'pick', side: 'b' }, msg('g', { t: 'sync-request' }));
+    expect(r.out.at(-1)).toEqual({
+      t: 'sync',
+      game: h.game,
+      difficulty: 'easy',
+      round: 1,
+      phase: 'picking',
+      pick: 'b',
+      results: [{ round: 0, mine: 'a', theirs: 'b' }],
+    });
   });
 
-  test('guest adopts the host sync, mirrors last, and takes the host pick', () => {
+  test('guest adopts the host sync, mirrors results, and takes the host pick', () => {
     const fresh = run(initialState(guest), both).state;
     const r = run(
       fresh,
@@ -223,36 +265,63 @@ describe('connection and sync', () => {
         t: 'sync',
         game: { seed: 1, difficulty: 'medium', bankVersion: 'v1' },
         difficulty: 'medium',
-        round: 3,
-        streak: 2,
+        round: 4,
         phase: 'picking',
         pick: 'a',
-        last: { round: 2, mine: 'b', theirs: 'b' },
+        results: [
+          { round: 0, mine: 'a', theirs: 'a' },
+          { round: 1, mine: 'a', theirs: 'b' },
+          { round: 2, mine: 'b', theirs: 'b' },
+          { round: 3, mine: 'b', theirs: 'a' },
+        ],
       }),
     );
-    expect(r.state).toMatchObject({ phase: 'picking', round: 3, streak: 2, difficulty: 'medium', peerPick: 'a' });
-    expect(r.state.last).toEqual({ round: 2, mine: 'b', theirs: 'b' });
+    expect(r.state).toMatchObject({ phase: 'picking', round: 4, difficulty: 'medium', peerPick: 'a' });
+    expect(r.state.results).toEqual([
+      { round: 0, mine: 'a', theirs: 'a' },
+      { round: 1, mine: 'b', theirs: 'a' },
+      { round: 2, mine: 'b', theirs: 'b' },
+      { round: 3, mine: 'a', theirs: 'b' },
+    ]);
+  });
+
+  test('a guest restored on the done screen adopts the full results', () => {
+    const h = finished(6);
+    const fresh = run(initialState(guest), both).state;
+    const sync = run(h, msg('g', { t: 'sync-request' })).out.at(-1)!;
+    const r = run(fresh, msg('h', sync));
+    expect(r.state.phase).toBe('done');
+    expect(r.state.results).toHaveLength(10);
+    expect(score(r.state.results)).toBe(6);
   });
 
   test('guest re-sends its own pick after adopting a sync for the same round', () => {
     const { g } = started();
     const picked = run(g, { type: 'pick', side: 'b' }).state;
-    const r = run(picked, msg('h', { t: 'sync', game: g.game, difficulty: 'easy', round: 0, streak: 0, phase: 'picking', pick: null, last: null }));
+    const r = run(picked, msg('h', { t: 'sync', game: g.game, difficulty: 'easy', round: 0, phase: 'picking', pick: null, results: [] }));
     expect(r.out).toEqual([{ t: 'pick', round: 0, side: 'b' }]);
   });
 
   test('host keeps its own game when a guest syncs, but takes the guest pick', () => {
     const { h } = started();
-    const r = run(h, msg('g', { t: 'sync', game: { seed: 99, difficulty: 'hard', bankVersion: 'v1' }, difficulty: 'hard', round: 0, streak: 0, phase: 'picking', pick: 'a', last: null }));
+    const r = run(h, msg('g', { t: 'sync', game: { seed: 99, difficulty: 'hard', bankVersion: 'v1' }, difficulty: 'hard', round: 0, phase: 'picking', pick: 'a', results: [] }));
     expect(r.state.game?.seed).toBe(42);
     expect(r.state.peerPick).toBe('a');
   });
 
   test('a host with no game adopts the guest sync', () => {
     const lost = run(initialState(host), both).state;
-    const r = run(lost, msg('g', { t: 'sync', game: { seed: 5, difficulty: 'medium', bankVersion: 'v1' }, difficulty: 'medium', round: 2, streak: 1, phase: 'picking', pick: null, last: null }));
-    expect(r.state).toMatchObject({ round: 2, streak: 1, phase: 'picking' });
+    const r = run(lost, msg('g', { t: 'sync', game: { seed: 5, difficulty: 'medium', bankVersion: 'v1' }, difficulty: 'medium', round: 2, phase: 'picking', pick: null, results: [] }));
+    expect(r.state).toMatchObject({ round: 2, phase: 'picking' });
     expect(r.state.game?.seed).toBe(5);
+  });
+});
+
+describe('unknown messages', () => {
+  test('a message type this build does not know is ignored', () => {
+    const { g } = started();
+    const r = reduce(g, msg('h', { t: 'retry', round: 2 } as unknown as DuoMessage));
+    expect(r).toEqual({ state: g, out: [] });
   });
 });
 

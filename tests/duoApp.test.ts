@@ -126,58 +126,38 @@ describe('two-player app', () => {
     expect(d.text()).toContain('1–16 characters');
   });
 
-  test('a full Easy game: same question, peer status, reveal initials, win on both', async () => {
+  test('a full game: same question, peer status, reveal initials, a split that continues, the score on both', async () => {
     const { host, guest } = await start();
-    for (let i = 0; i < 5; i++) {
+    let splitText = '';
+    for (let i = 0; i < 10; i++) {
       expect(host.$('[data-side=a]')!.textContent).toBe(guest.$('[data-side=a]')!.textContent);
-      expect(host.$('[data-testid=progress]')!.textContent).toBe(`${i} / 5`);
+      expect(host.$('[data-testid=progress]')!.textContent).toBe(`${i + 1} / 10`);
       expect(guest.$('[data-testid=peer-status]')!.textContent).toBe('Brian is choosing…');
+      const gs = i === 2 ? 'b' : 'a';
+      if (i === 2) splitText = host.$('[data-side=b] .answer-text')!.textContent!;
       host.click('[data-side=a]');
       await settle(1);
       expect(guest.$('[data-testid=peer-status]')!.textContent).toBe('Brian has picked');
-      guest.click('[data-side=a]');
+      guest.click(`[data-side=${gs}]`);
       for (const x of nets.values()) x.flush();
-      if (i === 0) expect(host.$('[data-side=a]')!.textContent).toContain('B');
       if (i === 0) expect(host.$('[data-side=a] .badges')!.textContent).toBe('BS');
+      if (i === 0) expect(host.$('[data-testid=peer-status]')!.textContent).toBe('Match!');
+      if (i === 2) expect(guest.$('[data-testid=peer-status]')!.textContent).toBe('No match');
       await settle();
+      if (i === 0) expect(host.$('[data-testid=matched]')!.textContent).toBe('1 matched');
     }
-    expect(host.text()).toContain('5 for 5!');
-    expect(guest.text()).toContain('5 for 5!');
-    expect(host.$('[data-testid=duo-next]')).not.toBeNull();
-    expect(guest.$('[data-testid=duo-next]')).toBeNull();
-    host.click('[data-testid=duo-next]');
+    for (const d of [host, guest]) {
+      expect(d.$('[data-testid=score]')!.textContent).toBe('9 / 10');
+      expect(d.$('[data-testid=splits]')!.textContent).toContain(splitText);
+    }
+    expect(host.$('[data-testid=splits]')!.textContent).toContain('Sam:');
+    expect(guest.$('[data-testid=splits]')!.textContent).toContain('Brian:');
+    expect(guest.text()).toContain('Waiting for Brian…');
+    expect(guest.$('[data-testid=play-next]')).toBeNull();
+    host.click('[data-testid=play-next]');
     await settle();
     expect(guest.$('[data-testid=difficulty-chip]')!.textContent).toBe('MEDIUM');
-  });
-
-  test('a miss shows both picks; the host retries and both continue', async () => {
-    const { host, guest } = await start();
-    const aText = host.$('[data-side=a] .answer-text')!.textContent!;
-    const bText = host.$('[data-side=b] .answer-text')!.textContent!;
-    await round(host, guest, 'a', 'b');
-    for (const d of [host, guest]) {
-      expect(d.text()).toContain('Nope! Back to zero.');
-      expect(d.text()).toContain(`Brian picked ${aText}`);
-      expect(d.text()).toContain(`Sam picked ${bText}`);
-    }
-    expect(guest.text()).toContain('Waiting for Brian…');
-    expect(guest.$('[data-testid=duo-retry]')).toBeNull();
-    host.click('[data-testid=duo-retry]');
-    await settle();
-    expect(host.$('[data-testid=progress]')!.textContent).toBe('0 / 5');
-    expect(guest.$('[data-testid=progress]')!.textContent).toBe('0 / 5');
-    expect(guest.$('[data-side=a]')!.textContent).toBe(host.$('[data-side=a]')!.textContent);
-  });
-
-  test('a miss after a match says how far you got', async () => {
-    const { host, guest } = await start();
-    await round(host, guest, 'a', 'a');
-    await round(host, guest, 'a', 'b');
-    expect(host.text()).toContain('You made it 1 in a row.');
-    expect(guest.text()).toContain('You made it 1 in a row.');
-    host.click('[data-testid=duo-retry]');
-    await settle();
-    expect(guest.$('[data-testid=progress]')!.textContent).toBe('0 / 5');
+    expect(guest.$('[data-testid=progress]')!.textContent).toBe('1 / 10');
   });
 
   test('a dropped guest: host waits, guest reconnects, the game continues', async () => {
@@ -190,9 +170,10 @@ describe('two-player app', () => {
     net(code).restore(guest.id);
     await settle();
     expect(guest.text()).not.toContain('Reconnecting…');
-    expect(host.$('[data-testid=progress]')!.textContent).toBe('1 / 5');
+    expect(host.$('[data-testid=progress]')!.textContent).toBe('2 / 10');
+    expect(host.text()).toContain('1 matched');
     await round(host, guest, 'b', 'b');
-    expect(guest.$('[data-testid=progress]')!.textContent).toBe('2 / 5');
+    expect(guest.$('[data-testid=progress]')!.textContent).toBe('3 / 10');
   });
 
   test('the guest leaves: the host sees it', async () => {

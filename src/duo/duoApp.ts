@@ -1,15 +1,15 @@
 import { bankVersion, BUILD_TIME } from '../game/buildInfo';
 import type { Rng } from '../game/rng';
-import type { Question, Side } from '../game/types';
+import type { Question } from '../game/types';
 import { h } from '../ui/dom';
-import { questionScreen } from '../ui/screens';
 import { createDuoController, type DuoController, type DuoView } from './controller';
 import { getPlayer, loadRoom, setPlayerName } from './identity';
 import { createRoom, peekRoom } from './room';
 import { isValidCode } from './roomCode';
-import { duoMenu, duoMissScreen, duoWinScreen, joinNameScreen, lobbyScreen, messageScreen } from './screens';
+import { doneScreen, roundScreen } from '../play/gameScreens';
+import { duoMenu, joinNameScreen, lobbyScreen, messageScreen } from './screens';
 import type { TransportFactory } from './transport';
-import type { Role, Seat } from './types';
+import { PROTOCOL, type Role, type Seat } from './types';
 
 export interface DuoDeps {
   questions: readonly Question[];
@@ -17,8 +17,10 @@ export interface DuoDeps {
   rng: Rng;
   /** null when Supabase isn't configured. */
   factory: TransportFactory | null;
-  /** How long both picks stay on screen. */
+  /** How long both picks stay on screen after a match. */
   revealMs?: number;
+  /** …and after a mismatch. */
+  missRevealMs?: number;
   /** Opened from a join link. */
   joinCode?: string;
   /** Back to the single-player start screen. */
@@ -27,14 +29,15 @@ export interface DuoDeps {
 }
 
 const NAME_ERROR = 'Enter a name, 1–16 characters.';
-const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
 
 /** Mounts two-player: menu → lobby → rounds, on its own (no hash routing inside). */
 export function mountDuo(root: HTMLElement, deps: DuoDeps): void {
   const now = deps.now ?? Date.now;
   const revealMs = deps.revealMs ?? 1200;
+  const missRevealMs = deps.missRevealMs ?? (deps.revealMs === undefined ? 1500 : revealMs);
   const exit = deps.onExit ?? (() => (location.hash = '#/'));
-  const version = bankVersion(deps.questions);
+  // The protocol is part of the version, so old and new builds in one room get "update needed".
+  const version = `${bankVersion(deps.questions)}-p${PROTOCOL}`;
   const player = getPlayer(deps.storage, deps.rng);
   let controller: DuoController | null = null;
   let code = '';
@@ -108,50 +111,22 @@ export function mountDuo(root: HTMLElement, deps: DuoDeps): void {
         onStart: () => c.dispatch({ type: 'start', seed: newSeed() }),
         onLeave: () => void leave(),
       });
-    else if (!s.peerPresent && s.game) screen = messageScreen(`Waiting for ${peerName} to come back…`, 'Your streak is safe.', leaveLink());
-    else if (s.phase === 'miss') {
-      const q = v.question;
-      const last = s.last;
-      const mine = q && last ? `${s.me.name} picked ${q[last.mine]}` : null;
-      const theirs = q && last ? `${peerName} picked ${q[last.theirs]}` : null;
-      screen = duoMissScreen({
-        streak: s.streak,
-        lines: (isHost ? [mine, theirs] : [theirs, mine]).filter((l): l is string => !!l),
-        isHost,
-        hostName,
-        onRetry: () => c.dispatch({ type: 'retry' }),
-        onLeave: () => void leave(),
-      });
-    } else if (s.phase === 'win')
-      screen = duoWinScreen({
+    else if (!s.peerPresent && s.game) screen = messageScreen(`Waiting for ${peerName} to come back…`, 'Your game is saved.', leaveLink());
+    else if (s.phase === 'done')
+      screen = doneScreen({
+        results: s.results,
+        questions: v.questions,
+        peerName,
         difficulty: s.difficulty,
-        target: v.target,
-        isHost,
+        canChoose: isHost,
         hostName,
         onNext: () => c.dispatch({ type: 'next', seed: newSeed() }),
         onReplay: () => c.dispatch({ type: 'replay', seed: newSeed() }),
-        onLeave: () => void leave(),
+        onHome: () => void leave(),
+        homeLabel: 'Leave',
       });
     else if (v.question && v.colors) {
-      const reveal = s.phase === 'reveal' && s.last;
-      const badges: Partial<Record<Side, string>> = {};
-      if (reveal) {
-        const [first, second] = isHost ? [[s.last!.mine, s.me.name], [s.last!.theirs, peerName]] : [[s.last!.theirs, peerName], [s.last!.mine, s.me.name]];
-        for (const [side, name] of [first, second] as [Side, string][]) badges[side] = (badges[side] ?? '') + initial(name);
-      }
-      const view = questionScreen({
-        question: v.question,
-        difficulty: s.difficulty,
-        streak: s.streak,
-        target: v.target,
-        colors: v.colors,
-        onAnswer: (side) => c.dispatch({ type: 'pick', side }),
-        onHome: () => void leave(),
-        status: reveal ? (s.last!.mine === s.last!.theirs ? 'Match!' : 'Nope!') : s.peerPick ? `${peerName} has picked` : `${peerName} is choosing…`,
-        badges,
-      });
-      if (s.myPick) view.mark(s.myPick);
-      screen = view.root;
+      screen = roundScreen(v, { myName: s.me.name, peerName, showPeerStatus: true, onPick: (side) => c.dispatch({ type: 'pick', side }), onHome: () => void leave() });
     } else screen = messageScreen('Something went wrong.', null, backButton());
 
     if (!s.connected) screen.append(h('div', { class: 'reconnecting', role: 'status' }, 'Reconnecting…'));
@@ -166,7 +141,7 @@ export function mountDuo(root: HTMLElement, deps: DuoDeps): void {
     code = transportCode;
     setUrl(code);
     const transport = connected ?? (await deps.factory!(code));
-    controller = createDuoController({ code, seat: seat(role), transport, storage: deps.storage, questions: deps.questions, revealMs, now, connected: !!connected });
+    controller = createDuoController({ code, seat: seat(role), transport, storage: deps.storage, questions: deps.questions, revealMs, missRevealMs, now, connected: !!connected });
     controller.subscribe(render);
     await controller.start();
     render(controller.view());

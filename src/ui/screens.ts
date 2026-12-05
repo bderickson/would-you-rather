@@ -1,4 +1,4 @@
-import { DIFFICULTIES, TARGETS, type Difficulty, type Question, type Side } from '../game/types';
+import { DIFFICULTIES, DIFFICULTY_HINT, ROUNDS, type Difficulty, type Question, type Side } from '../game/types';
 import type { Swatch } from './colors';
 import { h } from './dom';
 
@@ -36,7 +36,7 @@ export function startScreen(opts: {
             onclick: () => opts.onDifficulty(d),
           },
           LABEL[d],
-          h('small', {}, `${TARGETS[d]} in a row`),
+          h('small', {}, DIFFICULTY_HINT[d]),
         ),
       ),
     ),
@@ -50,16 +50,15 @@ export function aboutScreen(opts: { onBack: () => void }): HTMLElement {
     'main',
     { class: 'screen menu about' },
     h('h1', { class: 'title small' }, 'How it works'),
-    h('p', {}, 'Pick one of two silly options. Then do it again. And again.'),
+    h('p', {}, `Pick one of two silly options. Then do it again, ${ROUNDS} times in all.`),
     h(
       'p',
       {},
       'In 1-player you’re trying to match ',
       h('strong', {}, 'Brian’s answers'),
-      `. Get ${TARGETS.easy} in a row on Easy, ${TARGETS.medium} on Medium or ${TARGETS.hard} on Hard to win.`,
+      '. In 2-player you match a friend instead, each on your own phone. Pick privately; both picks show once you’re both in.',
     ),
-    h('p', {}, 'One miss and you’re back to zero. Harder levels have closer calls.'),
-    h('p', {}, 'In 2-player you match a friend instead, each on your own phone. Pick privately; both picks show once you’re both in.'),
+    h('p', {}, 'A miss doesn’t stop the game. At the end you get a score and the ones you split on. Harder levels have closer calls.'),
     h('button', { class: 'go', 'data-testid': 'back', onclick: opts.onBack }, 'Got it'),
   );
 }
@@ -68,20 +67,21 @@ export interface QuestionView {
   root: HTMLElement;
   /** Show feedback on the tapped half. */
   mark(side: Side): void;
-  setProgress(streak: number): void;
 }
 
 export function questionScreen(opts: {
   question: Question;
   difficulty: Difficulty;
-  streak: number;
-  target: number;
+  /** Zero-based round. */
+  round: number;
+  total: number;
+  matched: number;
   colors: [Swatch, Swatch];
   onAnswer: (side: Side) => void;
   onHome: () => void;
-  /** 2-player: a line under the seam, e.g. "Sam has picked". */
+  /** A line under the seam, e.g. "Sam has picked" or "Match!". */
   status?: string;
-  /** 2-player: initials shown on each half after the reveal. */
+  /** Initials shown on each half after the reveal. */
   badges?: Partial<Record<Side, string>>;
 }): QuestionView {
   const { question, colors } = opts;
@@ -101,7 +101,12 @@ export function questionScreen(opts: {
       h('span', { class: 'answer-text' }, text),
       badge(side),
     );
-  const progress = h('span', { class: 'chip', 'data-testid': 'progress', 'aria-live': 'polite' }, `${opts.streak} / ${opts.target}`);
+  const progress = h(
+    'span',
+    { class: 'hud-right' },
+    h('span', { class: 'chip', 'data-testid': 'matched', 'aria-live': 'polite' }, `${opts.matched} matched`),
+    h('span', { class: 'chip', 'data-testid': 'progress' }, `${opts.round + 1} / ${opts.total}`),
+  );
   const a = half('a', question.a, colors[0]);
   const b = half('b', question.b, colors[1]);
   const root = h(
@@ -129,66 +134,5 @@ export function questionScreen(opts: {
       root.classList.add('answered');
       (side === 'a' ? a : b).classList.add('picked');
     },
-    setProgress(streak) {
-      progress.textContent = `${streak} / ${opts.target}`;
-    },
   };
-}
-
-export function missScreen(opts: {
-  streak: number;
-  picked: string;
-  correct: string;
-  onTryAgain: () => void;
-  onHome: () => void;
-}): HTMLElement {
-  return h(
-    'main',
-    { class: 'screen result miss', 'data-testid': 'miss' },
-    h('h1', { class: 'big' }, 'Nope! Back to zero.'),
-    h(
-      'p',
-      { class: 'sub' },
-      opts.streak === 0
-        ? 'Missed the very first one.'
-        : `You made it ${opts.streak} in a row.`,
-    ),
-    h(
-      'div',
-      { class: 'reveal' },
-      h('div', {}, 'You picked ', h('strong', {}, opts.picked)),
-      h('div', {}, 'Brian picked ', h('strong', {}, opts.correct)),
-    ),
-    h('button', { class: 'go', 'data-testid': 'try-again', onclick: opts.onTryAgain }, 'Try again'),
-    h('button', { class: 'link', 'data-testid': 'home', onclick: opts.onHome }, 'Change difficulty'),
-  );
-}
-
-export function winScreen(opts: {
-  difficulty: Difficulty;
-  target: number;
-  onNext: () => void;
-  onReplay: () => void;
-  onHome: () => void;
-}): HTMLElement {
-  const next = nextDifficulty(opts.difficulty);
-  return h(
-    'main',
-    { class: 'screen result win', 'data-testid': 'win' },
-    h('h1', { class: 'big' }, `${opts.target} for ${opts.target}!`),
-    h('p', { class: 'sub' }, `You beat ${LABEL[opts.difficulty]}.`),
-    next && h('div', { class: 'reveal' }, `Try ${LABEL[next]}: ${TARGETS[next]} in a row, and the choices get closer.`),
-    h(
-      'button',
-      { class: 'go', 'data-testid': 'next-level', onclick: next ? opts.onNext : opts.onReplay },
-      next ? `Play ${LABEL[next]}` : 'Play again',
-    ),
-    next && h('button', { class: 'link', onclick: opts.onReplay }, `Play ${LABEL[opts.difficulty]} again`),
-    h('button', { class: 'link', 'data-testid': 'home', onclick: opts.onHome }, 'Home'),
-  );
-}
-
-export function nextDifficulty(d: Difficulty): Difficulty | null {
-  const i = DIFFICULTIES.indexOf(d);
-  return DIFFICULTIES[i + 1] ?? null;
 }

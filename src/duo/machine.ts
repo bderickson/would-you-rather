@@ -1,5 +1,5 @@
-import { DIFFICULTIES, TARGETS, type Difficulty } from '../game/types';
-import type { DuoEvent, DuoMessage, DuoState, GameSetup, LastRound, Phase, Seat } from './types';
+import { DIFFICULTIES, ROUNDS, type Difficulty } from '../game/types';
+import type { DuoEvent, DuoMessage, DuoState, GameSetup, Phase, RoundResult, Seat } from './types';
 
 /**
  * Two-player rules as a pure reducer: (state, event) → new state + messages to send.
@@ -7,6 +7,9 @@ import type { DuoEvent, DuoMessage, DuoState, GameSetup, LastRound, Phase, Seat 
  */
 
 type Result = { state: DuoState; out: DuoMessage[] };
+
+/** How many rounds matched. */
+export const score = (results: readonly RoundResult[]): number => results.filter((r) => r.mine === r.theirs).length;
 
 export function initialState(me: Seat): DuoState {
   return {
@@ -17,12 +20,11 @@ export function initialState(me: Seat): DuoState {
     difficulty: 'easy',
     game: null,
     round: 0,
-    streak: 0,
     phase: 'lobby',
     myPick: null,
     peerPick: null,
     nextPick: null,
-    last: null,
+    results: [],
   };
 }
 
@@ -36,17 +38,16 @@ function syncOf(s: DuoState): DuoMessage {
     game: s.game,
     difficulty: s.difficulty,
     round: s.round,
-    streak: s.streak,
     phase: s.phase,
     pick: s.myPick,
-    last: s.last,
+    results: s.results,
   };
 }
 
-function newGame(s: DuoState, seed: number, difficulty: Difficulty): Result {
-  const game: GameSetup = { seed, difficulty, bankVersion: s.me.bankVersion };
+function newGame(s: DuoState, seed: number, difficulty: Difficulty, questionIds?: string[]): Result {
+  const game: GameSetup = { seed, difficulty, bankVersion: s.me.bankVersion, ...(questionIds ? { questionIds } : {}) };
   return {
-    state: { ...s, game, difficulty, round: 0, streak: 0, phase: 'picking', myPick: null, peerPick: null, nextPick: null, last: null },
+    state: { ...s, game, difficulty, round: 0, phase: 'picking', myPick: null, peerPick: null, nextPick: null, results: [] },
     out: [{ t: 'start', game }],
   };
 }
@@ -54,12 +55,12 @@ function newGame(s: DuoState, seed: number, difficulty: Difficulty): Result {
 /** Both picks in → reveal. */
 function maybeReveal(s: DuoState): DuoState {
   if (s.phase !== 'picking' || !s.myPick || !s.peerPick) return s;
-  const last: LastRound = { round: s.round, mine: s.myPick, theirs: s.peerPick };
-  return { ...s, phase: 'reveal', last };
+  const result: RoundResult = { round: s.round, mine: s.myPick, theirs: s.peerPick };
+  return { ...s, phase: 'reveal', results: [...s.results.filter((r) => r.round !== s.round), result] };
 }
 
 const MIRROR: Partial<Record<Phase, Phase>> = { 'update-needed': 'waiting-update', 'waiting-update': 'update-needed' };
-const mirrorLast = (l: LastRound | null): LastRound | null => (l ? { round: l.round, mine: l.theirs, theirs: l.mine } : null);
+const mirror = (rs: readonly RoundResult[]): RoundResult[] => rs.map((r) => ({ round: r.round, mine: r.theirs, theirs: r.mine }));
 
 function onPresence(s: DuoState, seats: Seat[]): Result {
   const others = seats.filter((x) => x.playerId !== s.me.playerId);
@@ -103,7 +104,7 @@ function onMessage(s: DuoState, from: string, m: DuoMessage): Result {
     case 'start':
       if (isHost(s)) return { state: s, out: [] };
       return {
-        state: { ...s, game: m.game, difficulty: m.game.difficulty, round: 0, streak: 0, phase: 'picking', myPick: null, peerPick: null, nextPick: null, last: null },
+        state: { ...s, game: m.game, difficulty: m.game.difficulty, round: 0, phase: 'picking', myPick: null, peerPick: null, nextPick: null, results: [] },
         out: [],
       };
     case 'pick':
@@ -111,9 +112,6 @@ function onMessage(s: DuoState, from: string, m: DuoMessage): Result {
       if (s.phase === 'reveal' && m.round === s.round + 1 && !s.nextPick) return { state: { ...s, nextPick: m.side }, out: [] };
       if (s.phase !== 'picking' || m.round !== s.round || s.peerPick) return { state: s, out: [] };
       return { state: maybeReveal({ ...s, peerPick: m.side }), out: [] };
-    case 'retry':
-      if (isHost(s)) return { state: s, out: [] };
-      return { state: { ...s, round: m.round, streak: 0, phase: 'picking', myPick: null, peerPick: null, nextPick: null }, out: [] };
     case 'sync-request':
       return { state: s, out: [syncOf(s)] };
     case 'sync': {
@@ -130,12 +128,11 @@ function onMessage(s: DuoState, from: string, m: DuoMessage): Result {
           game: m.game,
           difficulty: m.difficulty,
           round: m.round,
-          streak: m.streak,
           phase: MIRROR[m.phase] ?? m.phase,
           myPick: sameRound ? s.myPick : null,
           peerPick: null,
           nextPick: sameRound ? s.nextPick : null,
-          last: mirrorLast(m.last),
+          results: mirror(m.results ?? []),
         };
       }
       if (m.pick && m.round === next.round && next.phase === 'picking' && !next.peerPick) next = { ...next, peerPick: m.pick };
@@ -144,6 +141,9 @@ function onMessage(s: DuoState, from: string, m: DuoMessage): Result {
     }
     case 'leave':
       return { state: { ...s, phase: 'left' }, out: [] };
+    default:
+      // A message from a different build: ignore it rather than crash.
+      return { state: s, out: [] };
   }
 }
 
@@ -167,28 +167,20 @@ export function reduce(s: DuoState, ev: DuoEvent): Result {
       return { state: { ...s, difficulty: ev.difficulty }, out: [{ t: 'settings', difficulty: ev.difficulty }] };
     case 'start':
       if (!isHost(s) || s.phase !== 'lobby' || !s.peerPresent) return { state: s, out: [] };
-      return newGame(s, ev.seed, s.difficulty);
-    case 'retry':
-      if (!isHost(s) || s.phase !== 'miss') return { state: s, out: [] };
-      return {
-        state: { ...s, round: s.round + 1, streak: 0, phase: 'picking', myPick: null, peerPick: null, nextPick: null },
-        out: [{ t: 'retry', round: s.round + 1 }],
-      };
+      return newGame(s, ev.seed, s.difficulty, ev.questionIds);
     case 'next': {
-      if (!isHost(s) || s.phase !== 'win') return { state: s, out: [] };
+      if (!isHost(s) || s.phase !== 'done') return { state: s, out: [] };
       const i = DIFFICULTIES.indexOf(s.difficulty);
-      return newGame(s, ev.seed, DIFFICULTIES[Math.min(i + 1, DIFFICULTIES.length - 1)]);
+      return newGame(s, ev.seed, DIFFICULTIES[Math.min(i + 1, DIFFICULTIES.length - 1)], ev.questionIds);
     }
     case 'replay':
-      if (!isHost(s) || s.phase !== 'win') return { state: s, out: [] };
-      return newGame(s, ev.seed, s.difficulty);
+      if (!isHost(s) || s.phase !== 'done') return { state: s, out: [] };
+      return newGame(s, ev.seed, s.difficulty, ev.questionIds);
     case 'revealDone': {
-      if (s.phase !== 'reveal' || !s.last) return { state: s, out: [] };
-      // The miss keeps the streak reached so the miss screen can say how far you got; retry resets it.
-      if (s.last.mine !== s.last.theirs) return { state: { ...s, phase: 'miss' }, out: [] };
-      const streak = s.streak + 1;
-      if (streak >= TARGETS[s.difficulty]) return { state: { ...s, phase: 'win', streak }, out: [] };
-      return { state: { ...s, streak, round: s.round + 1, phase: 'picking', myPick: null, peerPick: s.nextPick, nextPick: null }, out: [] };
+      if (s.phase !== 'reveal') return { state: s, out: [] };
+      // Match or not, play goes on until the last round.
+      if (s.round + 1 >= ROUNDS) return { state: { ...s, phase: 'done', nextPick: null }, out: [] };
+      return { state: { ...s, round: s.round + 1, phase: 'picking', myPick: null, peerPick: s.nextPick, nextPick: null }, out: [] };
     }
     case 'leave':
       return { state: { ...s, phase: 'left' }, out: [{ t: 'leave' }] };

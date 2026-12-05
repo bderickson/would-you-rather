@@ -16,21 +16,25 @@ export interface GameSetup {
   seed: number;
   difficulty: Difficulty;
   bankVersion: string;
+  /** Explicit questions in round order (1-player); otherwise a seeded shuffle of the difficulty. */
+  questionIds?: string[];
 }
+
+/** Bumped when messages change shape, so old and new builds in one room see "update needed". */
+export const PROTOCOL = 2;
 
 export type Phase =
   | 'lobby'
   | 'picking'
   | 'reveal'
-  | 'miss'
-  | 'win'
+  | 'done'
   | 'update-needed'
   | 'waiting-update'
   | 'left'
   | 'full';
 
-/** The last revealed round, from the receiving phone's point of view. */
-export interface LastRound {
+/** One revealed round, from this phone's point of view. */
+export interface RoundResult {
   round: number;
   mine: Side;
   theirs: Side;
@@ -41,19 +45,17 @@ export type DuoMessage =
   | { t: 'settings'; difficulty: Difficulty }
   | { t: 'start'; game: GameSetup }
   | { t: 'pick'; round: number; side: Side }
-  | { t: 'retry'; round: number }
   | { t: 'sync-request' }
   | {
       t: 'sync';
       game: GameSetup | null;
       difficulty: Difficulty;
       round: number;
-      streak: number;
       phase: Phase;
       /** Sender's pick for `round`, if any. */
       pick: Side | null;
-      /** Sender's view of the last revealed round. */
-      last: LastRound | null;
+      /** Every revealed round, from the sender's view. */
+      results: RoundResult[];
     }
   | { t: 'leave' }
   /** Host → a device that isn't its guest: this game already has two players. */
@@ -65,10 +67,9 @@ export type DuoEvent =
   | { type: 'message'; from: string; msg: DuoMessage }
   | { type: 'pick'; side: Side }
   | { type: 'setDifficulty'; difficulty: Difficulty }
-  | { type: 'start'; seed: number }
-  | { type: 'retry' }
-  | { type: 'next'; seed: number }
-  | { type: 'replay'; seed: number }
+  | { type: 'start'; seed: number; questionIds?: string[] }
+  | { type: 'next'; seed: number; questionIds?: string[] }
+  | { type: 'replay'; seed: number; questionIds?: string[] }
   | { type: 'revealDone' }
   | { type: 'leave' };
 
@@ -80,11 +81,11 @@ export interface DuoState {
   difficulty: Difficulty;
   game: GameSetup | null;
   round: number;
-  streak: number;
   phase: Phase;
   myPick: Side | null;
   peerPick: Side | null;
   /** The other phone's pick for the next round, received while we're still on the reveal. */
   nextPick: Side | null;
-  last: LastRound | null;
+  /** Every revealed round so far in this game. */
+  results: RoundResult[];
 }

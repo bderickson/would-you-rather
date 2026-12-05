@@ -1,6 +1,6 @@
 import type { Rng } from '../game/rng';
 import type { Difficulty, Side } from '../game/types';
-import type { GameSetup, LastRound, Phase, Role, Seat } from './types';
+import type { GameSetup, Phase, Role, RoundResult, Seat } from './types';
 
 const PLAYER_KEY = 'wyr.duo.player';
 const roomKey = (code: string) => `wyr.duo.room.${code}`;
@@ -12,12 +12,10 @@ export interface RoomSnapshot {
   game: GameSetup | null;
   difficulty: Difficulty;
   round: number;
-  streak: number;
   phase: Phase;
   myPick: Side | null;
-  /** Older snapshots lack the fields below. */
+  results: RoundResult[];
   peerPick?: Side | null;
-  last?: LastRound | null;
   /** The guest this game started with, so a host reload keeps the same one. */
   peer?: Seat | null;
   savedAt: number;
@@ -75,6 +73,8 @@ export function saveRoom(storage: Storage | null, code: string, snapshot: RoomSn
 export function loadRoom(storage: Storage | null, code: string, now: number): RoomSnapshot | null {
   const s = read<RoomSnapshot>(storage, roomKey(code));
   if (!s || typeof s !== 'object' || typeof s.savedAt !== 'number' || (s.role !== 'host' && s.role !== 'guest')) return null;
+  // Saved by a build from before ten-round games: keep the seat (so a host stays host) but start fresh in the lobby.
+  if (!Array.isArray(s.results)) return { ...s, game: null, round: 0, phase: 'lobby', myPick: null, peerPick: null, results: [], peer: null };
   if (now - s.savedAt > DAY_MS) return null;
   return s;
 }

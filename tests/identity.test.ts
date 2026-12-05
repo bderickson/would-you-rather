@@ -3,7 +3,7 @@ import { clearRoom, getPlayer, loadRoom, saveRoom, setPlayerName, type RoomSnaps
 import { seededRng } from '../src/game/rng';
 import { memoryStorage, throwingStorage } from './helpers';
 
-const snap: RoomSnapshot = { role: 'host', joinedAt: 1, game: null, difficulty: 'easy', round: 0, streak: 0, phase: 'lobby', myPick: null, savedAt: 1000 };
+const snap: RoomSnapshot = { role: 'host', joinedAt: 1, game: null, difficulty: 'easy', round: 0, phase: 'lobby', myPick: null, results: [], savedAt: 1000 };
 
 describe('identity', () => {
   test('player id is created once and reused', () => {
@@ -32,6 +32,12 @@ describe('identity', () => {
     expect(loadRoom(s, '5555', 0)).toBeNull();
     clearRoom(s, '1234');
     expect(loadRoom(s, '1234', 1001)).toBeNull();
+  });
+
+  test('a snapshot from before results existed keeps the seat but starts fresh in the lobby', () => {
+    const s = memoryStorage();
+    s.setItem('wyr.duo.room.1234', JSON.stringify({ role: 'host', joinedAt: 7, game: { seed: 1, difficulty: 'easy', bankVersion: 'v' }, difficulty: 'easy', round: 3, streak: 2, phase: 'miss', myPick: 'a', last: null, savedAt: 1000 }));
+    expect(loadRoom(s, '1234', 1001)).toMatchObject({ role: 'host', joinedAt: 7, game: null, phase: 'lobby', round: 0, results: [], myPick: null });
   });
 
   test('null and throwing storage never throw', () => {

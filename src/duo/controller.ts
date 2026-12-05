@@ -1,4 +1,4 @@
-import { TARGETS, type Question } from '../game/types';
+import { ROUNDS, type Question } from '../game/types';
 import type { Swatch } from '../ui/colors';
 import { colorsForRound, deckFor, questionForRound } from './deck';
 import { clearRoom, loadRoom, saveRoom } from './identity';
@@ -10,7 +10,10 @@ export interface DuoView {
   state: DuoState;
   question: Question | null;
   colors: [Swatch, Swatch] | null;
-  target: number;
+  /** Questions in the game. */
+  total: number;
+  /** The game's questions in round order (for the score screen). */
+  questions: Question[];
 }
 
 export interface DuoController {
@@ -28,8 +31,10 @@ export interface DuoControllerDeps {
   transport: Transport;
   storage: Storage | null;
   questions: readonly Question[];
-  /** How long both picks stay on screen. */
+  /** How long both picks stay on screen after a match. */
   revealMs: number;
+  /** How long both picks stay on screen after a mismatch (default: revealMs). */
+  missRevealMs?: number;
   now?: () => number;
   /** The transport is already connected (room creation joined it); just listen. */
   connected?: boolean;
@@ -48,9 +53,13 @@ export function createDuoController(deps: DuoControllerDeps): DuoController {
     let question: Question | null = null;
     let colors: [Swatch, Swatch] | null = null;
     if (state.game) {
-      const key = `${state.game.seed}:${state.game.difficulty}`;
+      const ids = state.game.questionIds;
+      const key = `${state.game.seed}:${state.game.difficulty}:${ids?.join(',') ?? ''}`;
       if (key !== deckKey) {
-        deck = deckFor(deps.questions, state.game.difficulty, state.game.seed);
+        if (ids) {
+          const byId = new Map(deps.questions.map((q) => [q.id, q]));
+          deck = ids.map((id) => byId.get(id)).filter((q): q is Question => !!q);
+        } else deck = deckFor(deps.questions, state.game.difficulty, state.game.seed);
         deckKey = key;
       }
       if (deck.length) {
@@ -58,7 +67,8 @@ export function createDuoController(deps: DuoControllerDeps): DuoController {
         colors = colorsForRound(state.game.seed, state.round);
       }
     }
-    return { state, question, colors, target: TARGETS[state.difficulty] };
+    const questions = deck.length && state.game ? Array.from({ length: ROUNDS }, (_, r) => questionForRound(deck, r)) : [];
+    return { state, question, colors, total: ROUNDS, questions };
   };
 
   const persist = () => {
@@ -70,11 +80,10 @@ export function createDuoController(deps: DuoControllerDeps): DuoController {
       game: state.game,
       difficulty: state.difficulty,
       round: state.round,
-      streak: state.streak,
       phase: state.phase,
       myPick: state.myPick,
       peerPick: state.peerPick,
-      last: state.last,
+      results: state.results,
       peer: state.game ? state.peer : null,
       savedAt: now(),
     });
@@ -82,10 +91,12 @@ export function createDuoController(deps: DuoControllerDeps): DuoController {
 
   const scheduleReveal = () => {
     if (revealTimer) clearTimeout(revealTimer);
+    const r = state.results.at(-1);
+    const ms = r && r.mine !== r.theirs ? (deps.missRevealMs ?? deps.revealMs) : deps.revealMs;
     revealTimer = setTimeout(() => {
       revealTimer = null;
       dispatch({ type: 'revealDone' });
-    }, deps.revealMs);
+    }, ms);
   };
 
   function dispatch(ev: DuoEvent) {
@@ -111,17 +122,16 @@ export function createDuoController(deps: DuoControllerDeps): DuoController {
           game: saved.game,
           difficulty: saved.difficulty,
           round: saved.round,
-          streak: saved.streak,
           phase: saved.phase,
           myPick: saved.myPick,
           peerPick: saved.peerPick ?? null,
-          last: saved.last ?? null,
+          results: saved.results,
           peer: saved.peer ?? null,
           // A restored game asks the other phone for a sync as soon as we're connected.
           connected: saved.game === null,
         };
-        // A reveal or miss needs both picks; without them, pick again from the picking state.
-        if ((state.phase === 'reveal' || state.phase === 'miss') && !state.last) state = { ...state, phase: 'picking', peerPick: null };
+        // A reveal needs this round's result; without it, pick again from the picking state.
+        if (state.phase === 'reveal' && !state.results.some((r) => r.round === state.round)) state = { ...state, phase: 'picking', peerPick: null };
         if (state.phase === 'reveal') scheduleReveal();
       }
       deps.transport.onMessage((from, msg) => dispatch({ type: 'message', from, msg }));

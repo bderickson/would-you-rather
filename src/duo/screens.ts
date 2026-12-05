@@ -1,4 +1,4 @@
-import { DIFFICULTIES, TARGETS, type Difficulty } from '../game/types';
+import { DIFFICULTIES, DIFFICULTY_HINT, type Difficulty } from '../game/types';
 import { h } from '../ui/dom';
 
 const LABEL: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -97,7 +97,7 @@ export function lobbyScreen(opts: {
           onclick: () => opts.isHost && opts.onDifficulty(d),
         },
         LABEL[d],
-        h('small', {}, `${TARGETS[d]} in a row`),
+        h('small', {}, DIFFICULTY_HINT[d]),
       ),
     ),
   );
@@ -116,51 +116,6 @@ export function lobbyScreen(opts: {
     opts.isHost
       ? h('button', { class: 'go', 'data-testid': 'duo-start', disabled: !opts.canStart, onclick: opts.onStart }, opts.canStart ? 'Start' : 'Waiting for a friend…')
       : h('p', { class: 'sub' }, `Waiting for ${opts.hostName} to start…`),
-    h('button', { class: 'link', 'data-testid': 'duo-leave', onclick: opts.onLeave }, 'Leave'),
-  );
-}
-
-export function duoMissScreen(opts: {
-  streak: number;
-  lines: string[];
-  isHost: boolean;
-  hostName: string;
-  onRetry: () => void;
-  onLeave: () => void;
-}): HTMLElement {
-  return h(
-    'main',
-    { class: 'screen result miss', 'data-testid': 'miss' },
-    h('h1', { class: 'big' }, 'Nope! Back to zero.'),
-    h('p', { class: 'sub' }, opts.streak === 0 ? 'Missed the very first one.' : `You made it ${opts.streak} in a row.`),
-    h('div', { class: 'reveal' }, ...opts.lines.map((l) => h('div', {}, l))),
-    opts.isHost
-      ? h('button', { class: 'go', 'data-testid': 'duo-retry', onclick: opts.onRetry }, 'Try again')
-      : h('p', { class: 'sub' }, `Waiting for ${opts.hostName}…`),
-    h('button', { class: 'link', 'data-testid': 'duo-leave', onclick: opts.onLeave }, 'Leave'),
-  );
-}
-
-export function duoWinScreen(opts: {
-  difficulty: Difficulty;
-  target: number;
-  isHost: boolean;
-  hostName: string;
-  onNext: () => void;
-  onReplay: () => void;
-  onLeave: () => void;
-}): HTMLElement {
-  const i = DIFFICULTIES.indexOf(opts.difficulty);
-  const next = DIFFICULTIES[i + 1] ?? null;
-  return h(
-    'main',
-    { class: 'screen result win', 'data-testid': 'win' },
-    h('h1', { class: 'big' }, `${opts.target} for ${opts.target}!`),
-    h('p', { class: 'sub' }, `You two beat ${LABEL[opts.difficulty]}.`),
-    opts.isHost
-      ? h('button', { class: 'go', 'data-testid': 'duo-next', onclick: next ? opts.onNext : opts.onReplay }, next ? `Play ${LABEL[next]}` : 'Play again')
-      : h('p', { class: 'sub' }, `Waiting for ${opts.hostName}…`),
-    opts.isHost && next && h('button', { class: 'link', onclick: opts.onReplay }, `Play ${LABEL[opts.difficulty]} again`),
     h('button', { class: 'link', 'data-testid': 'duo-leave', onclick: opts.onLeave }, 'Leave'),
   );
 }
