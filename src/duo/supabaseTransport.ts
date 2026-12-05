@@ -8,6 +8,7 @@ export interface SupabaseConfig {
 }
 
 let client: Promise<SupabaseClient> | null = null;
+const CONNECT_TIMEOUT_MS = 10_000;
 
 function getClient(cfg: SupabaseConfig): Promise<SupabaseClient> {
   // Loaded on demand so single-player never downloads (or needs) Supabase.
@@ -46,14 +47,30 @@ export async function createSupabaseTransport(code: string, cfg: SupabaseConfig)
           .map(({ playerId, name, role, joinedAt, bankVersion, buildTime }) => ({ playerId, name, role, joinedAt, bankVersion, buildTime }));
         onPresence.forEach((cb) => cb(seats));
       });
-      ch.subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          // Runs again after every automatic rejoin, so our seat comes back with us.
-          if (me) void ch.track(me);
-          onConnection.forEach((cb) => cb(true));
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          onConnection.forEach((cb) => cb(false));
-        }
+      // Resolves on the first successful join; fails if the server can't be reached at all.
+      await new Promise<void>((resolve, reject) => {
+        let first = true;
+        const timer = setTimeout(() => {
+          if (first) {
+            first = false;
+            void sb.removeChannel(ch);
+            reject(new Error('realtime unreachable'));
+          }
+        }, CONNECT_TIMEOUT_MS);
+        ch.subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            // Runs again after every automatic rejoin, so our seat comes back with us.
+            if (me) void ch.track(me);
+            onConnection.forEach((cb) => cb(true));
+            if (first) {
+              first = false;
+              clearTimeout(timer);
+              resolve();
+            }
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            onConnection.forEach((cb) => cb(false));
+          }
+        });
       });
     },
     send(msg) {

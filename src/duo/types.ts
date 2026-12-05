@@ -55,7 +55,9 @@ export type DuoMessage =
       /** Sender's view of the last revealed round. */
       last: LastRound | null;
     }
-  | { t: 'leave' };
+  | { t: 'leave' }
+  /** Host → a device that isn't its guest: this game already has two players. */
+  | { t: 'full'; to: string };
 
 export type DuoEvent =
   | { type: 'presence'; seats: Seat[] }
@@ -82,5 +84,7 @@ export interface DuoState {
   phase: Phase;
   myPick: Side | null;
   peerPick: Side | null;
+  /** The other phone's pick for the next round, received while we're still on the reveal. */
+  nextPick: Side | null;
   last: LastRound | null;
 }

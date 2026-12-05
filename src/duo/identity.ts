@@ -1,6 +1,6 @@
 import type { Rng } from '../game/rng';
 import type { Difficulty, Side } from '../game/types';
-import type { GameSetup, Phase, Role } from './types';
+import type { GameSetup, LastRound, Phase, Role, Seat } from './types';
 
 const PLAYER_KEY = 'wyr.duo.player';
 const roomKey = (code: string) => `wyr.duo.room.${code}`;
@@ -15,6 +15,11 @@ export interface RoomSnapshot {
   streak: number;
   phase: Phase;
   myPick: Side | null;
+  /** Older snapshots lack the fields below. */
+  peerPick?: Side | null;
+  last?: LastRound | null;
+  /** The guest this game started with, so a host reload keeps the same one. */
+  peer?: Seat | null;
   savedAt: number;
 }
 

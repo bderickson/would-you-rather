@@ -110,13 +110,13 @@ export function mountDuo(root: HTMLElement, deps: DuoDeps): void {
       });
     else if (!s.peerPresent && s.game) screen = messageScreen(`Waiting for ${peerName} to come back…`, 'Your streak is safe.', leaveLink());
     else if (s.phase === 'miss') {
-      const q = v.question!;
-      const last = s.last!;
-      const mine = `${s.me.name} picked ${q[last.mine]}`;
-      const theirs = `${peerName} picked ${q[last.theirs]}`;
+      const q = v.question;
+      const last = s.last;
+      const mine = q && last ? `${s.me.name} picked ${q[last.mine]}` : null;
+      const theirs = q && last ? `${peerName} picked ${q[last.theirs]}` : null;
       screen = duoMissScreen({
         streak: s.streak,
-        lines: isHost ? [mine, theirs] : [theirs, mine],
+        lines: (isHost ? [mine, theirs] : [theirs, mine]).filter((l): l is string => !!l),
         isHost,
         hostName,
         onRetry: () => c.dispatch({ type: 'retry' }),
@@ -196,18 +196,22 @@ export function mountDuo(root: HTMLElement, deps: DuoDeps): void {
       const room = await createRoom(deps.factory!, seat('host'), deps.rng);
       await run(room.code, room.transport, 'host');
     } catch {
-      show(messageScreen('Couldn’t create a game.', 'Check your connection and try again.', backButton()));
+      unavailable();
     }
   }
 
   async function join(c: string) {
-    const saved = loadRoom(deps.storage, c, now());
-    if (saved) return run(c, null, saved.role); // coming back to a game in progress
-    show(messageScreen('Joining…', null));
-    const state = await peekRoom(deps.factory!, c, player.id);
-    if (state === 'empty') return show(messageScreen('No game with that code.', 'Check the code with your friend.', backButton()));
-    if (state === 'full') return show(messageScreen('This game is full.', 'Two players are already in it.', backButton()));
-    await run(c, null, 'guest');
+    try {
+      const saved = loadRoom(deps.storage, c, now());
+      if (saved) return await run(c, null, saved.role); // coming back to a game in progress
+      show(messageScreen('Joining…', null));
+      const state = await peekRoom(deps.factory!, c, player.id);
+      if (state === 'empty') return show(messageScreen('No game with that code.', 'Check the code with your friend.', backButton()));
+      if (state === 'full') return show(messageScreen('This game is full.', 'Two players are already in it.', backButton()));
+      await run(c, null, 'guest');
+    } catch {
+      unavailable();
+    }
   }
 
   const joinPrompt = (c: string, error: string | null = null): void =>
@@ -223,7 +227,11 @@ export function mountDuo(root: HTMLElement, deps: DuoDeps): void {
       }),
     );
 
-  if (!deps.factory) return show(messageScreen('Not available right now.', '2-player needs a connection we can’t reach. 1-player still works.', backButton()));
+  function unavailable() {
+    show(messageScreen('Not available right now.', '2-player needs a connection we can’t reach. 1-player still works.', backButton()));
+  }
+
+  if (!deps.factory) return unavailable();
   const jc = deps.joinCode;
   if (jc && isValidCode(jc)) {
     if (player.name || loadRoom(deps.storage, jc, now())) void join(jc);

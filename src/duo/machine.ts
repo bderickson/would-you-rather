@@ -21,6 +21,7 @@ export function initialState(me: Seat): DuoState {
     phase: 'lobby',
     myPick: null,
     peerPick: null,
+    nextPick: null,
     last: null,
   };
 }
@@ -45,7 +46,7 @@ function syncOf(s: DuoState): DuoMessage {
 function newGame(s: DuoState, seed: number, difficulty: Difficulty): Result {
   const game: GameSetup = { seed, difficulty, bankVersion: s.me.bankVersion };
   return {
-    state: { ...s, game, difficulty, round: 0, streak: 0, phase: 'picking', myPick: null, peerPick: null, last: null },
+    state: { ...s, game, difficulty, round: 0, streak: 0, phase: 'picking', myPick: null, peerPick: null, nextPick: null, last: null },
     out: [{ t: 'start', game }],
   };
 }
@@ -63,6 +64,11 @@ const mirrorLast = (l: LastRound | null): LastRound | null => (l ? { round: l.ro
 function onPresence(s: DuoState, seats: Seat[]): Result {
   const others = seats.filter((x) => x.playerId !== s.me.playerId);
   if (isHost(s)) {
+    // Once a game is under way the guest's seat is theirs: someone else can't take it while they're away.
+    if (s.game && s.peer) {
+      const peerId = s.peer.playerId;
+      return { state: { ...s, peerPresent: others.some((x) => x.playerId === peerId) }, out: [] };
+    }
     const guests = others.filter((x) => x.role === 'guest').sort((a, b) => (earlier(a, b) ? -1 : 1));
     const peer = guests[0] ?? null;
     return { state: { ...s, peer: peer ?? s.peer, peerPresent: !!peer }, out: [] };
@@ -77,7 +83,8 @@ function onPresence(s: DuoState, seats: Seat[]): Result {
 function onMessage(s: DuoState, from: string, m: DuoMessage): Result {
   // The host accepts a hello from whoever presence chose as its peer.
   if (m.t === 'hello') {
-    if (!isHost(s) || (s.peer && s.peer.playerId !== m.seat.playerId)) return { state: s, out: [] };
+    if (!isHost(s)) return { state: s, out: [] };
+    if (s.peer && s.peer.playerId !== m.seat.playerId && (s.game || s.peerPresent)) return { state: s, out: [{ t: 'full', to: m.seat.playerId }] };
     let next: DuoState = { ...s, peer: m.seat, peerPresent: true };
     if (m.seat.bankVersion !== s.me.bankVersion) {
       const iAmOlder = s.me.buildTime < m.seat.buildTime;
@@ -88,24 +95,33 @@ function onMessage(s: DuoState, from: string, m: DuoMessage): Result {
   if (!s.peer || from !== s.peer.playerId) return { state: s, out: [] };
 
   switch (m.t) {
+    case 'full':
+      if (isHost(s) || m.to !== s.me.playerId) return { state: s, out: [] };
+      return { state: { ...s, phase: 'full' }, out: [] };
     case 'settings':
       return { state: isHost(s) ? s : { ...s, difficulty: m.difficulty }, out: [] };
     case 'start':
       if (isHost(s)) return { state: s, out: [] };
       return {
-        state: { ...s, game: m.game, difficulty: m.game.difficulty, round: 0, streak: 0, phase: 'picking', myPick: null, peerPick: null, last: null },
+        state: { ...s, game: m.game, difficulty: m.game.difficulty, round: 0, streak: 0, phase: 'picking', myPick: null, peerPick: null, nextPick: null, last: null },
         out: [],
       };
     case 'pick':
+      // The other phone's reveal ended first and it already picked the next round: keep that for later.
+      if (s.phase === 'reveal' && m.round === s.round + 1 && !s.nextPick) return { state: { ...s, nextPick: m.side }, out: [] };
       if (s.phase !== 'picking' || m.round !== s.round || s.peerPick) return { state: s, out: [] };
       return { state: maybeReveal({ ...s, peerPick: m.side }), out: [] };
     case 'retry':
       if (isHost(s)) return { state: s, out: [] };
-      return { state: { ...s, round: m.round, streak: 0, phase: 'picking', myPick: null, peerPick: null }, out: [] };
+      return { state: { ...s, round: m.round, streak: 0, phase: 'picking', myPick: null, peerPick: null, nextPick: null }, out: [] };
     case 'sync-request':
       return { state: s, out: [syncOf(s)] };
     case 'sync': {
-      const adopt = !isHost(s) || s.game === null;
+      const sameGame = !!m.game && !!s.game && m.game.seed === s.game.seed;
+      // Rounds only move forward within a game: never rewind to an older round, and tell the
+      // other phone where we are instead. The host follows a guest that got further (host reloaded).
+      if (sameGame && m.round < s.round) return { state: s, out: [syncOf(s)] };
+      const adopt = !isHost(s) || s.game === null || (sameGame && m.round > s.round);
       let next = s;
       if (adopt) {
         const sameRound = m.round === s.round && m.game?.seed === s.game?.seed;
@@ -118,6 +134,7 @@ function onMessage(s: DuoState, from: string, m: DuoMessage): Result {
           phase: MIRROR[m.phase] ?? m.phase,
           myPick: sameRound ? s.myPick : null,
           peerPick: null,
+          nextPick: sameRound ? s.nextPick : null,
           last: mirrorLast(m.last),
         };
       }
@@ -154,7 +171,7 @@ export function reduce(s: DuoState, ev: DuoEvent): Result {
     case 'retry':
       if (!isHost(s) || s.phase !== 'miss') return { state: s, out: [] };
       return {
-        state: { ...s, round: s.round + 1, streak: 0, phase: 'picking', myPick: null, peerPick: null },
+        state: { ...s, round: s.round + 1, streak: 0, phase: 'picking', myPick: null, peerPick: null, nextPick: null },
         out: [{ t: 'retry', round: s.round + 1 }],
       };
     case 'next': {
@@ -171,7 +188,7 @@ export function reduce(s: DuoState, ev: DuoEvent): Result {
       if (s.last.mine !== s.last.theirs) return { state: { ...s, phase: 'miss' }, out: [] };
       const streak = s.streak + 1;
       if (streak >= TARGETS[s.difficulty]) return { state: { ...s, phase: 'win', streak }, out: [] };
-      return { state: { ...s, streak, round: s.round + 1, phase: 'picking', myPick: null, peerPick: null }, out: [] };
+      return { state: { ...s, streak, round: s.round + 1, phase: 'picking', myPick: null, peerPick: s.nextPick, nextPick: null }, out: [] };
     }
     case 'leave':
       return { state: { ...s, phase: 'left' }, out: [{ t: 'leave' }] };

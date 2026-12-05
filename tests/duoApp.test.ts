@@ -202,6 +202,21 @@ describe('two-player app', () => {
     expect(host.text()).toContain('Sam left');
   });
 
+  test('an unreachable server says 2-player is not available', async () => {
+    const broken: TransportFactory = async () => {
+      throw new Error('offline');
+    };
+    const joiner = device('Sam', 2);
+    mount(joiner, 2, { joinCode: '1234', factory: broken });
+    await settle();
+    expect(joiner.text()).toContain('Not available right now.');
+    const creator = device('Brian', 1);
+    mount(creator, 1, { factory: broken });
+    creator.click('[data-testid=create-game]');
+    await settle();
+    expect(creator.text()).toContain('Not available right now.');
+  });
+
   test('joining a code nobody is using', async () => {
     const d = device('Sam', 2);
     mount(d, 2, { joinCode: '9999' });

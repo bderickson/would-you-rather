@@ -73,6 +73,9 @@ export function createDuoController(deps: DuoControllerDeps): DuoController {
       streak: state.streak,
       phase: state.phase,
       myPick: state.myPick,
+      peerPick: state.peerPick,
+      last: state.last,
+      peer: state.game ? state.peer : null,
       savedAt: now(),
     });
   };
@@ -111,13 +114,15 @@ export function createDuoController(deps: DuoControllerDeps): DuoController {
           streak: saved.streak,
           phase: saved.phase,
           myPick: saved.myPick,
+          peerPick: saved.peerPick ?? null,
+          last: saved.last ?? null,
+          peer: saved.peer ?? null,
           // A restored game asks the other phone for a sync as soon as we're connected.
           connected: saved.game === null,
         };
-        if (state.phase === 'reveal') {
-          // We don't know the other pick anymore; ask again from the picking state.
-          state = { ...state, phase: 'picking' };
-        }
+        // A reveal or miss needs both picks; without them, pick again from the picking state.
+        if ((state.phase === 'reveal' || state.phase === 'miss') && !state.last) state = { ...state, phase: 'picking', peerPick: null };
+        if (state.phase === 'reveal') scheduleReveal();
       }
       deps.transport.onMessage((from, msg) => dispatch({ type: 'message', from, msg }));
       deps.transport.onPresence((seats) => dispatch({ type: 'presence', seats }));
