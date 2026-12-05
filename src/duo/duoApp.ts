@@ -9,7 +9,7 @@ import { createRoom, peekRoom } from './room';
 import { isValidCode } from './roomCode';
 import { duoMenu, duoMissScreen, duoWinScreen, joinNameScreen, lobbyScreen, messageScreen } from './screens';
 import type { TransportFactory } from './transport';
-import type { Role, Seat } from './types';
+import { PROTOCOL, type Role, type Seat } from './types';
 
 export interface DuoDeps {
   questions: readonly Question[];
@@ -34,7 +34,8 @@ export function mountDuo(root: HTMLElement, deps: DuoDeps): void {
   const now = deps.now ?? Date.now;
   const revealMs = deps.revealMs ?? 1200;
   const exit = deps.onExit ?? (() => (location.hash = '#/'));
-  const version = bankVersion(deps.questions);
+  // The protocol is part of the version, so old and new builds in one room get "update needed".
+  const version = `${bankVersion(deps.questions)}-p${PROTOCOL}`;
   const player = getPlayer(deps.storage, deps.rng);
   let controller: DuoController | null = null;
   let code = '';
