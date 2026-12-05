@@ -1,0 +1,2 @@
+html, body { margin: 0; height: 100%; background: #141414; color: #fff; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+.placeholder { display: grid; place-items: center; height: 100vh; margin: 0; }
