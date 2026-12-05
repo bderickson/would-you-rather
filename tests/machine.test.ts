@@ -317,6 +317,14 @@ describe('connection and sync', () => {
   });
 });
 
+describe('unknown messages', () => {
+  test('a message type this build does not know is ignored', () => {
+    const { g } = started();
+    const r = reduce(g, msg('h', { t: 'retry', round: 2 } as unknown as DuoMessage));
+    expect(r).toEqual({ state: g, out: [] });
+  });
+});
+
 describe('leaving', () => {
   test('local leave sends leave and ends', () => {
     const { h } = started();

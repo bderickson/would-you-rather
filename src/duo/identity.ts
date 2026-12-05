@@ -73,8 +73,8 @@ export function saveRoom(storage: Storage | null, code: string, snapshot: RoomSn
 export function loadRoom(storage: Storage | null, code: string, now: number): RoomSnapshot | null {
   const s = read<RoomSnapshot>(storage, roomKey(code));
   if (!s || typeof s !== 'object' || typeof s.savedAt !== 'number' || (s.role !== 'host' && s.role !== 'guest')) return null;
-  // Saved by a build from before ten-round games: start fresh rather than resume it.
-  if (!Array.isArray(s.results)) return null;
+  // Saved by a build from before ten-round games: keep the seat (so a host stays host) but start fresh in the lobby.
+  if (!Array.isArray(s.results)) return { ...s, game: null, round: 0, phase: 'lobby', myPick: null, peerPick: null, results: [], peer: null };
   if (now - s.savedAt > DAY_MS) return null;
   return s;
 }

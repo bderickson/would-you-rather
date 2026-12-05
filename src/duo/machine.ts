@@ -141,6 +141,9 @@ function onMessage(s: DuoState, from: string, m: DuoMessage): Result {
     }
     case 'leave':
       return { state: { ...s, phase: 'left' }, out: [] };
+    default:
+      // A message from a different build: ignore it rather than crash.
+      return { state: s, out: [] };
   }
 }
 
