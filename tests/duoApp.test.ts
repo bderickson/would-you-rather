@@ -169,6 +169,17 @@ describe('two-player app', () => {
     expect(guest.$('[data-side=a]')!.textContent).toBe(host.$('[data-side=a]')!.textContent);
   });
 
+  test('a miss after a match says how far you got', async () => {
+    const { host, guest } = await start();
+    await round(host, guest, 'a', 'a');
+    await round(host, guest, 'a', 'b');
+    expect(host.text()).toContain('You made it 1 in a row.');
+    expect(guest.text()).toContain('You made it 1 in a row.');
+    host.click('[data-testid=duo-retry]');
+    await settle();
+    expect(guest.$('[data-testid=progress]')!.textContent).toBe('0 / 5');
+  });
+
   test('a dropped guest: host waits, guest reconnects, the game continues', async () => {
     const { host, guest, code } = await start();
     await round(host, guest, 'a', 'a');

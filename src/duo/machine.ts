@@ -101,7 +101,7 @@ function onMessage(s: DuoState, from: string, m: DuoMessage): Result {
       return { state: maybeReveal({ ...s, peerPick: m.side }), out: [] };
     case 'retry':
       if (isHost(s)) return { state: s, out: [] };
-      return { state: { ...s, round: m.round, phase: 'picking', myPick: null, peerPick: null }, out: [] };
+      return { state: { ...s, round: m.round, streak: 0, phase: 'picking', myPick: null, peerPick: null }, out: [] };
     case 'sync-request':
       return { state: s, out: [syncOf(s)] };
     case 'sync': {
@@ -154,7 +154,7 @@ export function reduce(s: DuoState, ev: DuoEvent): Result {
     case 'retry':
       if (!isHost(s) || s.phase !== 'miss') return { state: s, out: [] };
       return {
-        state: { ...s, round: s.round + 1, phase: 'picking', myPick: null, peerPick: null },
+        state: { ...s, round: s.round + 1, streak: 0, phase: 'picking', myPick: null, peerPick: null },
         out: [{ t: 'retry', round: s.round + 1 }],
       };
     case 'next': {
@@ -167,7 +167,8 @@ export function reduce(s: DuoState, ev: DuoEvent): Result {
       return newGame(s, ev.seed, s.difficulty);
     case 'revealDone': {
       if (s.phase !== 'reveal' || !s.last) return { state: s, out: [] };
-      if (s.last.mine !== s.last.theirs) return { state: { ...s, phase: 'miss', streak: 0 }, out: [] };
+      // The miss keeps the streak reached so the miss screen can say how far you got; retry resets it.
+      if (s.last.mine !== s.last.theirs) return { state: { ...s, phase: 'miss' }, out: [] };
       const streak = s.streak + 1;
       if (streak >= TARGETS[s.difficulty]) return { state: { ...s, phase: 'win', streak }, out: [] };
       return { state: { ...s, streak, round: s.round + 1, phase: 'picking', myPick: null, peerPick: null }, out: [] };

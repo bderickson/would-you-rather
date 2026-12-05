@@ -5,22 +5,17 @@ import { randomSeed, seededRng } from './game/rng';
 import { safeStorage } from './game/seenStore';
 import type { Question } from './game/types';
 import { mountApp } from './ui/app';
+import { modeFor, shouldReload } from './mode';
 
 const root = document.getElementById('app')!;
 const bank = questions as Question[];
 
-type Mode = 'curate' | 'duo' | 'game';
-const mode = (): Mode => {
-  if (location.hash === '#/curate' || new URLSearchParams(location.search).has('curate')) return 'curate';
-  if (location.hash === '#/duo' || location.hash.startsWith('#/join/')) return 'duo';
-  return 'game';
-};
+const mode = () => modeFor(location.hash, location.search);
 const mounted = mode();
 
-// Switching between the game, two-player and the curate page is a full reload: they share nothing at runtime.
 // Registered before mounting so it runs before the game's own hash router.
 window.addEventListener('hashchange', () => {
-  if (mode() !== mounted) location.reload();
+  if (shouldReload(mounted, mode())) location.reload();
 });
 
 if (mounted === 'curate') {

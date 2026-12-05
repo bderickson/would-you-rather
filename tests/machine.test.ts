@@ -150,16 +150,16 @@ describe('playing', () => {
     expect(h.streak).toBe(5);
   });
 
-  test('a miss resets the streak; host retry continues at the next round', () => {
+  test('a miss keeps the reached streak for the miss screen; retry resets it and continues at the next round', () => {
     const { h, g } = started();
     const h1 = run(h, { type: 'pick', side: 'a' }, msg('g', { t: 'pick', round: 0, side: 'a' }), { type: 'revealDone' });
     const h2 = run(h1.state, { type: 'pick', side: 'a' }, msg('g', { t: 'pick', round: 1, side: 'b' }), { type: 'revealDone' });
-    expect(h2.state).toMatchObject({ phase: 'miss', streak: 0, round: 1 });
+    expect(h2.state).toMatchObject({ phase: 'miss', streak: 1, round: 1 });
     const h3 = run(h2.state, { type: 'retry' });
     expect(h3.out).toEqual([{ t: 'retry', round: 2 }]);
-    expect(h3.state).toMatchObject({ phase: 'picking', round: 2, myPick: null, peerPick: null });
-    const g3 = run(g, msg('h', { t: 'retry', round: 2 }));
-    expect(g3.state).toMatchObject({ phase: 'picking', round: 2 });
+    expect(h3.state).toMatchObject({ phase: 'picking', round: 2, streak: 0, myPick: null, peerPick: null });
+    const g3 = run({ ...g, phase: 'miss', streak: 1 }, msg('h', { t: 'retry', round: 2 }));
+    expect(g3.state).toMatchObject({ phase: 'picking', round: 2, streak: 0 });
   });
 
   test('guest cannot retry, start or change difficulty', () => {
