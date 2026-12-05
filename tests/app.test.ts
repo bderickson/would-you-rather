@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 describe('start screen', () => {
-  test('shows difficulties with targets, play, about, disabled 2 players', () => {
+  test('shows difficulties with targets, play, about, 2 players', () => {
     mount();
     expect($('[data-difficulty=easy]')!.textContent).toContain('5');
     expect($('[data-difficulty=medium]')!.textContent).toContain('10');
@@ -43,7 +43,10 @@ describe('start screen', () => {
     expect($('[data-testid=play]')).not.toBeNull();
     expect($('[data-testid=about]')).not.toBeNull();
     const two = $('[data-testid=two-players]') as HTMLButtonElement;
-    expect(two.disabled).toBe(true);
+    expect(two.disabled).toBe(false);
+    two.click();
+    expect(location.hash).toBe('#/duo');
+    location.hash = '';
     expect($('[data-difficulty=easy]')!.getAttribute('aria-pressed')).toBe('true');
   });
 });

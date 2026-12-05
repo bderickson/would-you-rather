@@ -31,6 +31,8 @@ export interface DuoControllerDeps {
   /** How long both picks stay on screen. */
   revealMs: number;
   now?: () => number;
+  /** The transport is already connected (room creation joined it); just listen. */
+  connected?: boolean;
 }
 
 /** Runs one room: reducer + transport + reveal timer + saved state. */
@@ -120,7 +122,7 @@ export function createDuoController(deps: DuoControllerDeps): DuoController {
       deps.transport.onMessage((from, msg) => dispatch({ type: 'message', from, msg }));
       deps.transport.onPresence((seats) => dispatch({ type: 'presence', seats }));
       deps.transport.onConnection((connected) => dispatch({ type: 'connection', connected }));
-      await deps.transport.connect(state.me);
+      if (!deps.connected) await deps.transport.connect(state.me);
     },
     getState: () => state,
     view,

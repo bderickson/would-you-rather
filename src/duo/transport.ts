@@ -45,23 +45,27 @@ export function createFakeNetwork() {
   const tellConnection = (m: Member, c: boolean) => queue.push(() => m.onConnection.forEach((cb) => cb(c)));
 
   return {
-    transport(playerId: string): Transport {
+    /** `name` is only a label; once connected, a member is known by its seat's playerId. */
+    transport(name: string): Transport {
       const me: Member = { seat: null, connected: false, onMessage: [], onPresence: [], onConnection: [] };
+      let key = name;
       return {
         async connect(seat) {
           me.seat = seat;
           me.connected = true;
-          members.set(playerId, me); // a new tab replaces the old one
+          key = seat?.playerId ?? name;
+          members.set(key, me); // a new tab replaces the old one
           tellConnection(me, true);
           announce();
         },
         send(msg) {
-          if (!me.connected || members.get(playerId) !== me) return;
+          if (!me.connected || members.get(key) !== me) return;
+          const from = key;
           // Sent while connected = delivered, even if we leave before it lands.
           for (const [id, m] of members) {
-            if (id === playerId) continue;
+            if (id === from) continue;
             queue.push(() => {
-              if (m.connected) m.onMessage.forEach((cb) => cb(playerId, msg));
+              if (m.connected) m.onMessage.forEach((cb) => cb(from, msg));
             });
           }
         },
@@ -69,7 +73,7 @@ export function createFakeNetwork() {
         onPresence: (cb) => void me.onPresence.push(cb),
         onConnection: (cb) => void me.onConnection.push(cb),
         async leave() {
-          if (members.get(playerId) === me) members.delete(playerId);
+          if (members.get(key) === me) members.delete(key);
           me.connected = false;
           announce();
         },
