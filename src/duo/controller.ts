@@ -12,6 +12,8 @@ export interface DuoView {
   colors: [Swatch, Swatch] | null;
   /** Questions in the game. */
   total: number;
+  /** The game's questions in round order (for the score screen). */
+  questions: Question[];
 }
 
 export interface DuoController {
@@ -65,7 +67,8 @@ export function createDuoController(deps: DuoControllerDeps): DuoController {
         colors = colorsForRound(state.game.seed, state.round);
       }
     }
-    return { state, question, colors, total: ROUNDS };
+    const questions = deck.length && state.game ? Array.from({ length: ROUNDS }, (_, r) => questionForRound(deck, r)) : [];
+    return { state, question, colors, total: ROUNDS, questions };
   };
 
   const persist = () => {

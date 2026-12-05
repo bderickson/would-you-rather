@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createDuoController } from '../src/duo/controller';
+import { score } from '../src/duo/machine';
+import { ROUNDS } from '../src/game/types';
 import { createFakeNetwork } from '../src/duo/transport';
 import type { Seat } from '../src/duo/types';
 import { fixtureBank, memoryStorage } from './helpers';
@@ -55,8 +57,9 @@ describe('two phones out of step', () => {
     expect(h.getState()).toMatchObject({ round: 1, peerPick: 'b' });
     h.dispatch({ type: 'pick', side: 'b' });
     settle();
-    expect(h.getState()).toMatchObject({ round: 2, streak: 2, phase: 'picking' });
-    expect(g.getState()).toMatchObject({ round: 2, streak: 2, phase: 'picking' });
+    expect(h.getState()).toMatchObject({ round: 2, phase: 'picking' });
+    expect(g.getState()).toMatchObject({ round: 2, phase: 'picking' });
+    expect(score(h.getState().results)).toBe(2);
   });
 
   test('host reloading mid-reveal of a match comes back in step, without rewinding the guest', async () => {
@@ -71,31 +74,46 @@ describe('two phones out of step', () => {
     const h2 = mk(H, frozen);
     await h2.start();
     settle();
-    expect(g.getState()).toMatchObject({ round: 1, streak: 1, phase: 'picking' });
-    expect(h2.getState()).toMatchObject({ round: 1, streak: 1, phase: 'picking' });
+    expect(g.getState()).toMatchObject({ round: 1, phase: 'picking' });
+    expect(h2.getState()).toMatchObject({ round: 1, phase: 'picking' });
     h2.dispatch({ type: 'pick', side: 'b' });
     g.dispatch({ type: 'pick', side: 'b' });
     settle();
-    expect(h2.getState()).toMatchObject({ round: 2, streak: 2 });
-    expect(g.getState()).toMatchObject({ round: 2, streak: 2 });
+    expect(h2.getState()).toMatchObject({ round: 2 });
+    expect(g.getState()).toMatchObject({ round: 2 });
+    expect(h2.getState().results).toEqual(g.getState().results);
+    expect(score(g.getState().results)).toBe(2);
   });
 
-  test('host reloading on the miss screen still sees the miss and can retry', async () => {
+  test('a mismatch also continues on both phones', async () => {
     const { h, g } = await pair();
     h.dispatch({ type: 'pick', side: 'a' });
     g.dispatch({ type: 'pick', side: 'b' });
-    net.flush();
-    vi.advanceTimersByTime(1000);
-    expect(h.getState().phase).toBe('miss');
-    net.drop('h');
-    net.flush();
-    const h2 = mk(H, hs);
-    await h2.start();
     settle();
-    expect(h2.getState()).toMatchObject({ phase: 'miss', peerPresent: true, last: { round: 0, mine: 'a', theirs: 'b' } });
-    h2.dispatch({ type: 'retry' });
+    expect(h.getState()).toMatchObject({ phase: 'picking', round: 1 });
+    expect(g.getState()).toMatchObject({ phase: 'picking', round: 1 });
+  });
+
+  test('guest reloading during the last reveal lands on the done screen with every result', async () => {
+    const { h, g } = await pair();
+    for (let r = 0; r < ROUNDS - 1; r++) {
+      h.dispatch({ type: 'pick', side: 'a' });
+      g.dispatch({ type: 'pick', side: r % 2 ? 'a' : 'b' });
+      settle();
+    }
+    h.dispatch({ type: 'pick', side: 'a' });
+    g.dispatch({ type: 'pick', side: 'a' });
+    net.flush();
+    const frozen = copy(gs); // the guest's saved state during the last reveal
+    net.drop('g');
     settle();
-    expect(g.getState()).toMatchObject({ phase: 'picking', round: 1, streak: 0 });
+    expect(h.getState().phase).toBe('done');
+    const g2 = mk(G, frozen);
+    await g2.start();
+    settle();
+    expect(g2.getState().phase).toBe('done');
+    expect(g2.getState().results).toHaveLength(10);
+    expect(score(g2.getState().results)).toBe(score(h.getState().results));
   });
 
   test('a third device cannot take the seat of a guest who is away mid-game', async () => {

@@ -14,3 +14,6 @@ export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 
 /** Questions in every game, whatever the difficulty. */
 export const ROUNDS = 10;
+
+/** What each difficulty means now that every game is ten questions. */
+export const DIFFICULTY_HINT: Record<Difficulty, string> = { easy: 'Clear favorites', medium: 'Tougher calls', hard: 'Close calls' };
