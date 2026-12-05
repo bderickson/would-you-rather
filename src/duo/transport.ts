@@ -2,7 +2,8 @@ import type { DuoMessage, Seat } from './types';
 
 /** What the controller needs from a realtime connection. Supabase in production, a fake in tests. */
 export interface Transport {
-  connect(seat: Seat): Promise<void>;
+  /** Join the room. `null` watches presence without taking a seat (used to peek). */
+  connect(seat: Seat | null): Promise<void>;
   send(msg: DuoMessage): void;
   onMessage(cb: (from: string, msg: DuoMessage) => void): void;
   /** Everyone currently present, including this device. */
