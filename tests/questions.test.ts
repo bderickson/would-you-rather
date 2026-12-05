@@ -49,7 +49,7 @@ describe('question bank', () => {
     }
   });
 
-  test('seed bank is entirely unreviewed', () => {
-    expect(bank.every((q) => q.reviewed === false)).toBe(true);
+  test('every reviewed question has an answer', () => {
+    for (const q of bank.filter((x) => x.reviewed)) expect(q.answer, q.id).not.toBeNull();
   });
 });

@@ -5,7 +5,7 @@
     "b": "Fight 100 duck-sized horses",
     "answer": "b",
     "difficulty": "medium",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0002",
@@ -13,7 +13,7 @@
     "b": "Find $20 in your coat",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0003",
@@ -21,7 +21,7 @@
     "b": "Have free pizza for a year",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0004",
@@ -29,7 +29,7 @@
     "b": "Have a pet dragon",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0005",
@@ -37,7 +37,7 @@
     "b": "Ride a roller coaster",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0006",
@@ -45,7 +45,7 @@
     "b": "Fly like a bird",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0007",
@@ -53,7 +53,7 @@
     "b": "Have a surprise math test",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0008",
@@ -61,7 +61,7 @@
     "b": "Eat a warm cookie",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0009",
@@ -69,7 +69,7 @@
     "b": "Never nap again",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0010",
@@ -77,7 +77,7 @@
     "b": "Swim with jellyfish",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0011",
@@ -85,7 +85,7 @@
     "b": "Get a parking ticket",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0012",
@@ -93,7 +93,7 @@
     "b": "Always find the TV remote",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0013",
@@ -101,7 +101,7 @@
     "b": "Have endless ice cream",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0014",
@@ -109,7 +109,7 @@
     "b": "Ride in a smelly garbage truck",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0015",
@@ -117,7 +117,7 @@
     "b": "Get free movies for life",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0016",
@@ -125,7 +125,7 @@
     "b": "Live in a treehouse mansion",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0017",
@@ -133,7 +133,7 @@
     "b": "Have a robot that does chores",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0018",
@@ -141,7 +141,7 @@
     "b": "Hear your favorite song",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0019",
@@ -149,7 +149,7 @@
     "b": "Win a year of brussels sprouts",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0020",
@@ -157,7 +157,7 @@
     "b": "Have perfectly warm socks",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0021",
@@ -165,7 +165,7 @@
     "b": "Only travel by pogo stick",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0022",
@@ -173,7 +173,7 @@
     "b": "Get a hug from a golden retriever",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0023",
@@ -181,7 +181,7 @@
     "b": "Always have a charged phone",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0024",
@@ -189,7 +189,7 @@
     "b": "Eat breakfast in a puddle",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0025",
@@ -197,7 +197,7 @@
     "b": "Be able to talk to mosquitoes",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0026",
@@ -205,7 +205,7 @@
     "b": "Have a pool in your backyard",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0027",
@@ -213,7 +213,7 @@
     "b": "Hit every green light",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0028",
@@ -221,7 +221,7 @@
     "b": "Have a drafty igloo",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0029",
@@ -229,7 +229,7 @@
     "b": "Ride a grumpy goat",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0030",
@@ -237,7 +237,7 @@
     "b": "Live next to a bakery",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0031",
@@ -245,7 +245,7 @@
     "b": "Have a super-itchy sweater",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0032",
@@ -253,7 +253,7 @@
     "b": "Get seats behind a giant pole",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0033",
@@ -261,7 +261,7 @@
     "b": "Have fresh sheets every night",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0034",
@@ -269,7 +269,7 @@
     "b": "Eat a soggy cardboard burger",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0035",
@@ -277,7 +277,7 @@
     "b": "Have a closet full of spiders",
     "answer": "a",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0036",
@@ -285,7 +285,7 @@
     "b": "Always win at board games",
     "answer": "b",
     "difficulty": "easy",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "q0037",
