@@ -148,3 +148,27 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .half, .answered .half.picked { transition: none; animation: none; }
 }
+
+/* ---------- Curate ---------- */
+.curate { padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); gap: 14px; justify-content: flex-start; }
+.curate-header { display: flex; justify-content: space-between; align-items: center; }
+.curate-header h1 { margin: 0; font-size: 28px; font-weight: 900; }
+.curate-filters { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+.curate-filters input { width: 20px; height: 20px; vertical-align: middle; accent-color: var(--orange); }
+.curate-filters select { font: inherit; padding: 8px 10px; border-radius: 10px; background: #2a2a2a; color: #fff; border: 0; }
+.curate-card { background: #1f1f1f; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.curate-meta { display: flex; justify-content: space-between; font-size: 13px; opacity: 0.8; }
+.tag { background: #333; padding: 2px 8px; border-radius: 999px; }
+.tag.done { background: var(--teal); }
+.curate-side { display: flex; flex-direction: column; gap: 6px; border-radius: 14px; padding: 8px; background: #2a2a2a; outline: 3px solid transparent; }
+.curate-side.is-answer { outline-color: var(--orange); }
+.curate-side textarea { font: inherit; font-size: 18px; font-weight: 800; background: transparent; color: #fff; border: 0; resize: none; padding: 4px; }
+.pick { background: #3a3a3a; padding: 12px; border-radius: 10px; font-weight: 800; }
+.is-answer .pick { background: var(--orange); color: var(--ink); }
+.curate-or { text-align: center; font-size: 12px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; opacity: 0.6; }
+.curate .opt { text-transform: capitalize; padding: 12px 6px; }
+.curate-nav { margin-top: 4px; }
+.curate-footer { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: auto; }
+.curate-footer .go { width: 100%; margin-top: 0; text-transform: none; letter-spacing: 0; }
+.curate-footer .link { color: #fff; }
+.curate-empty { opacity: 0.8; text-align: center; padding: 30px 0; }

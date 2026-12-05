@@ -111,7 +111,11 @@ export function mountApp(root: HTMLElement, deps: AppDeps): void {
     );
   };
 
-  const route = () => (location.hash === '#/about' ? goAbout() : goStart());
+  const route = () => {
+    if (location.hash === '#/curate') return; // main.ts reloads into the curate page
+    if (location.hash === '#/about') goAbout();
+    else goStart();
+  };
   window.addEventListener('hashchange', route);
   window.addEventListener('popstate', route);
   route();
