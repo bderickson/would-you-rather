@@ -172,3 +172,67 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 3px; }
 .curate-footer .go { width: 100%; margin-top: 0; text-transform: none; letter-spacing: 0; }
 .curate-footer .link { color: #fff; }
 .curate-empty { opacity: 0.8; text-align: center; padding: 30px 0; }
+
+/* ---------- Two-player ---------- */
+.field-wrap { display: flex; flex-direction: column; gap: 6px; }
+.field {
+  font: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 0;
+  background: #2a2a2a;
+  color: #fff;
+  width: 100%;
+}
+.field:focus-visible { outline: 3px solid var(--orange); }
+.field.code { flex: 2; text-align: center; letter-spacing: 6px; }
+.error { color: var(--yellow); font-weight: 700; margin: 0; }
+.room-code { font-size: clamp(64px, 22vw, 96px); font-weight: 900; letter-spacing: 8px; line-height: 1; color: var(--orange); }
+.share { flex: none; }
+.players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.players li { background: #1f1f1f; border-radius: 12px; padding: 10px 14px; font-weight: 800; font-size: 18px; }
+.go:disabled { opacity: 0.45; cursor: default; }
+.duo-message .sub { opacity: 0.85; }
+.status {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 26px);
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+.half { position: relative; }
+.badges {
+  position: absolute;
+  bottom: 14px;
+  right: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+.half-b .badges { bottom: auto; top: 14px; }
+.reconnecting {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 900;
+  z-index: 5;
+}

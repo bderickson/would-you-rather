@@ -41,6 +41,9 @@ export function mountApp(root: HTMLElement, deps: AppDeps): void {
         },
         onPlay: () => play(difficulty),
         onAbout: goAbout,
+        onTwoPlayer: () => {
+          location.hash = '#/duo'; // main.ts reloads into two-player
+        },
       }),
     );
   };
@@ -117,7 +120,8 @@ export function mountApp(root: HTMLElement, deps: AppDeps): void {
   };
 
   const route = () => {
-    if (location.hash === '#/curate') return; // main.ts reloads into the curate page
+    // main.ts reloads into the curate page or two-player
+    if (location.hash === '#/curate' || location.hash === '#/duo' || location.hash.startsWith('#/join/')) return;
     if (location.hash === '#/about') goAbout();
     else goStart();
   };

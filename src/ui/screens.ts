@@ -9,6 +9,7 @@ export function startScreen(opts: {
   onDifficulty: (d: Difficulty) => void;
   onPlay: () => void;
   onAbout: () => void;
+  onTwoPlayer: () => void;
 }): HTMLElement {
   return h(
     'main',
@@ -19,7 +20,7 @@ export function startScreen(opts: {
       'div',
       { class: 'row' },
       h('button', { class: 'opt selected players-one', 'aria-pressed': 'true' }, '1 player'),
-      h('button', { class: 'opt', disabled: true, 'data-testid': 'two-players' }, '2 players', h('small', {}, 'coming soon')),
+      h('button', { class: 'opt', 'data-testid': 'two-players', onclick: opts.onTwoPlayer }, '2 players', h('small', {}, 'on two phones')),
     ),
     h('div', { class: 'label' }, 'Difficulty'),
     h(
@@ -58,7 +59,7 @@ export function aboutScreen(opts: { onBack: () => void }): HTMLElement {
       `. Get ${TARGETS.easy} in a row on Easy, ${TARGETS.medium} on Medium or ${TARGETS.hard} on Hard to win.`,
     ),
     h('p', {}, 'One miss and you’re back to zero. Harder levels have closer calls.'),
-    h('p', {}, '2-player (coming soon): match a friend on their own phone instead.'),
+    h('p', {}, 'In 2-player you match a friend instead, each on your own phone. Pick privately; both picks show once you’re both in.'),
     h('button', { class: 'go', 'data-testid': 'back', onclick: opts.onBack }, 'Got it'),
   );
 }
@@ -78,8 +79,16 @@ export function questionScreen(opts: {
   colors: [Swatch, Swatch];
   onAnswer: (side: Side) => void;
   onHome: () => void;
+  /** 2-player: a line under the seam, e.g. "Sam has picked". */
+  status?: string;
+  /** 2-player: initials shown on each half after the reveal. */
+  badges?: Partial<Record<Side, string>>;
 }): QuestionView {
   const { question, colors } = opts;
+  const badge = (side: Side) => {
+    const text = opts.badges?.[side];
+    return text ? h('span', { class: 'badges', 'aria-label': `Picked by ${text.split('').join(' and ')}` }, text) : null;
+  };
   const half = (side: Side, text: string, sw: Swatch) =>
     h(
       'button',
@@ -90,6 +99,7 @@ export function questionScreen(opts: {
         onclick: () => opts.onAnswer(side),
       },
       h('span', { class: 'answer-text' }, text),
+      badge(side),
     );
   const progress = h('span', { class: 'chip', 'data-testid': 'progress', 'aria-live': 'polite' }, `${opts.streak} / ${opts.target}`);
   const a = half('a', question.a, colors[0]);
@@ -111,6 +121,7 @@ export function questionScreen(opts: {
     a,
     b,
     h('div', { class: 'seam', 'aria-hidden': 'true' }, 'WOULD YOU RATHER'),
+    opts.status !== undefined && h('div', { class: 'status', 'data-testid': 'peer-status', 'aria-live': 'polite' }, opts.status),
   );
   return {
     root,
