@@ -12,4 +12,5 @@ export interface Question {
 
 export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 
-export const TARGETS: Record<Difficulty, number> = { easy: 5, medium: 10, hard: 15 };
+/** Questions in every game, whatever the difficulty. */
+export const ROUNDS = 10;
