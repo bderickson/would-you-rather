@@ -136,6 +136,34 @@ describe('playing', () => {
   });
 });
 
+describe('history', () => {
+  test('playing adds a #/play entry so back returns to start', () => {
+    mount();
+    click('[data-testid=play]');
+    expect(location.hash).toBe('#/play');
+    history.replaceState(null, '', '#/');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect($('[data-testid=play]')).not.toBeNull();
+  });
+
+  test('landing on #/play with no game (refresh) shows start and resets the hash', () => {
+    location.hash = '#/play';
+    mount();
+    expect($('[data-testid=play]')).not.toBeNull();
+    expect(location.hash === '' || location.hash === '#/').toBe(true);
+  });
+
+  test('next level keeps a single #/play entry', () => {
+    mount();
+    click('[data-testid=play]');
+    const len = history.length;
+    for (let i = 0; i < 5; i++) answer('a');
+    click('[data-testid=next-level]');
+    expect(location.hash).toBe('#/play');
+    expect(history.length).toBe(len);
+  });
+});
+
 describe('about', () => {
   test('explains matching Brian and the targets; back returns to start', () => {
     mount();

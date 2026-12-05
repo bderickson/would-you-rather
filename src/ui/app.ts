@@ -14,7 +14,10 @@ export interface AppDeps {
   feedbackMs?: number;
 }
 
-/** Mounts the single-player game. Routes: #/ (start) and #/about. Play isn't routed, so refresh returns to start. */
+/**
+ * Mounts the single-player game. Routes: #/ (start), #/about, #/play.
+ * #/play only exists while a game is running; landing on it (refresh, forward) shows start.
+ */
 export function mountApp(root: HTMLElement, deps: AppDeps): void {
   const feedbackMs = deps.feedbackMs ?? 600;
   let difficulty: Difficulty = 'easy';
@@ -49,6 +52,8 @@ export function mountApp(root: HTMLElement, deps: AppDeps): void {
 
   const play = (d: Difficulty) => {
     difficulty = d;
+    // A history entry for the game, so phone back gestures return to start instead of leaving the site.
+    if (location.hash !== '#/play') history.pushState(null, '', '#/play');
     const pool = deps.questions.filter((q) => q.difficulty === d && q.answer !== null);
     const picker = createPicker({
       pool,
