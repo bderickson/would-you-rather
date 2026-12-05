@@ -1,4 +1,14 @@
 import './styles.css';
+import questions from './data/questions.json';
+import { randomSeed, seededRng } from './game/rng';
+import { safeStorage } from './game/seenStore';
+import type { Question } from './game/types';
+import { mountApp } from './ui/app';
 
 const root = document.getElementById('app')!;
-root.innerHTML = '<h1 class="placeholder">Would You Rather?</h1>';
+
+mountApp(root, {
+  questions: questions as Question[],
+  rng: seededRng(randomSeed()),
+  storage: safeStorage(),
+});
