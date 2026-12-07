@@ -105,7 +105,7 @@ describe('playing', () => {
       await answer(side);
     }
     expect($('[data-testid=score]')!.textContent).toBe('7 / 10');
-    expect(root.textContent).toContain('Pretty in sync!');
+    expect(root.textContent).toContain('You and Brian are great minds');
     const rows = root.querySelectorAll('[data-testid=splits] li');
     expect(rows).toHaveLength(3);
     split.forEach((text, i) => {
@@ -122,7 +122,7 @@ describe('playing', () => {
     mount();
     await play();
     for (let i = 0; i < 10; i++) await answer('a');
-    expect(root.textContent).toContain('Perfectly in sync!');
+    expect(root.textContent).toContain('You and Brian are of one mind');
     expect($('[data-testid=splits]')).toBeNull();
     click('[data-testid=play-again]');
     await flush();

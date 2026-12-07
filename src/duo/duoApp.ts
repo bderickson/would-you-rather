@@ -119,7 +119,7 @@ export function mountDuo(root: HTMLElement, deps: DuoDeps): void {
         peerName,
         difficulty: s.difficulty,
         canChoose: isHost,
-        hostName,
+        names: isHost ? [s.me.name, peerName] : [peerName, s.me.name],
         onNext: () => c.dispatch({ type: 'next', seed: newSeed() }),
         onReplay: () => c.dispatch({ type: 'replay', seed: newSeed() }),
         onHome: () => void leave(),
