@@ -92,7 +92,7 @@ export function mountApp(root: HTMLElement, deps: AppDeps): () => void {
           peerName: BRIAN.name,
           difficulty: s.difficulty,
           canChoose: true,
-          hostName: YOU.name,
+          names: [YOU.name, BRIAN.name],
           onNext: () => void play(next),
           onReplay: () => void play(s.difficulty),
           onHome: goStart,

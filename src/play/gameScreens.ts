@@ -10,11 +10,50 @@ import { questionScreen } from '../ui/screens';
 const LABEL: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
 
-export function scoreLine(n: number): string {
-  if (n >= 10) return 'Perfectly in sync!';
-  if (n >= 7) return 'Pretty in sync!';
-  if (n >= 4) return 'Half and half.';
-  return 'Opposites attract.';
+const TITLES = [
+  'perfectly opposite',
+  'living in opposite worlds',
+  'barely acquainted',
+  'on different wavelengths',
+  'agreeing to disagree',
+  'split down the middle',
+  'mostly aligned',
+  'great minds',
+  'two peas in a pod',
+  'practically twins',
+  'of one mind',
+];
+
+/** One title per exact score, read as "A and B are <title>". */
+export const scoreTitle = (n: number): string => TITLES[Math.max(0, Math.min(TITLES.length - 1, n))];
+
+export const SUBTITLES = {
+  perfect: ['Not a single split. Suspicious.', 'Are you two sharing a brain?', 'Ten for ten. Get a room.', 'Flawless. Nobody believes you.'],
+  high: [
+    'Just enough disagreement to keep things interesting.',
+    "You'd survive a road trip together.",
+    'A couple of hot takes, but mostly in step.',
+    "Close enough to finish each other's sentences.",
+  ],
+  mid: ['A coin flip would have done about as well.', 'Plenty to argue about at dinner.', "Half the time you're on the same page.", 'Balanced, like a good debate team.'],
+  low: ['Do you two even like the same things?', 'Opposites attract… right?', "At least you'll never fight over the last slice.", 'Keep each other honest.'],
+  zero: ['Zero for ten. That takes real skill.', 'You disagreed on literally everything. Impressive.', 'Statistically, this is harder than a perfect score.'],
+};
+
+const band = (n: number): readonly string[] =>
+  n >= 10 ? SUBTITLES.perfect : n >= 7 ? SUBTITLES.high : n >= 4 ? SUBTITLES.mid : n >= 1 ? SUBTITLES.low : SUBTITLES.zero;
+
+/** FNV-1a over the game's question ids: both phones hold the same ids, so they pick the same line. */
+function hashIds(ids: readonly string[]): number {
+  let h = 0x811c9dc5;
+  for (const ch of ids.join(',')) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  return h;
+}
+
+/** A subtitle from the score's band, the same on both phones for the same game. */
+export function scoreLine(n: number, questionIds: readonly string[]): string {
+  const lines = band(n);
+  return lines[hashIds(questionIds) % lines.length];
 }
 
 export function roundScreen(
@@ -63,7 +102,8 @@ export function doneScreen(o: {
   difficulty: Difficulty;
   /** This phone picks what's next (1-player, or the 2-player host). */
   canChoose: boolean;
-  hostName: string;
+  /** Host first, so both phones read the same sentence. */
+  names: [string, string];
   onNext: () => void;
   onReplay: () => void;
   onHome: () => void;
@@ -86,12 +126,13 @@ export function doneScreen(o: {
     'main',
     { class: 'screen result done', 'data-testid': 'done' },
     h('h1', { class: 'big', 'data-testid': 'score' }, `${n} / ${o.results.length}`),
-    h('p', { class: 'sub' }, scoreLine(n)),
+    h('h2', { class: 'score-title', 'data-testid': 'title' }, `${o.names[0]} and ${o.names[1]} are ${scoreTitle(n)}`),
+    h('p', { class: 'sub', 'data-testid': 'subtitle' }, scoreLine(n, o.questions.map((q) => q.id))),
     splits.length > 0 && h('p', { class: 'split-head' }, 'You split on:'),
     splits.length > 0 && h('ul', { class: 'splits', 'data-testid': 'splits' }, ...splits.map(row)),
     o.canChoose
       ? h('button', { class: 'go', 'data-testid': 'play-again', onclick: o.onReplay }, 'Play again')
-      : h('p', { class: 'sub' }, `Waiting for ${o.hostName}…`),
+      : h('p', { class: 'sub' }, `Waiting for ${o.names[0]}…`),
     o.canChoose && next && h('button', { class: 'go secondary', 'data-testid': 'play-next', onclick: o.onNext }, `Play ${LABEL[next]}`),
     h('button', { class: 'link', 'data-testid': 'home', onclick: o.onHome }, o.homeLabel),
   );
