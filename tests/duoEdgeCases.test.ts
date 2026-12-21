@@ -46,6 +46,21 @@ async function pair() {
 }
 
 describe('two phones out of step', () => {
+  test('a guest who drops in the lobby and misses the start joins the game on reconnect', async () => {
+    const h = mk(H, hs);
+    const g = mk(G, gs);
+    await h.start();
+    await g.start();
+    net.flush();
+    net.drop('g');
+    h.dispatch({ type: 'start', seed: 7 }); // before the host's presence notices the drop
+    net.flush();
+    expect(g.getState().phase).toBe('lobby');
+    net.restore('g');
+    net.flush();
+    expect(g.getState()).toMatchObject({ phase: 'picking', round: 0, game: { seed: 7 } });
+  });
+
   test('a next-round pick that arrives during the reveal is kept', async () => {
     const { h, g } = await pair();
     h.dispatch({ type: 'pick', side: 'a' });

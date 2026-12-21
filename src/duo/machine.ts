@@ -154,7 +154,8 @@ export function reduce(s: DuoState, ev: DuoEvent): Result {
     case 'presence':
       return onPresence(s, ev.seats);
     case 'connection': {
-      const out: DuoMessage[] = ev.connected && !s.connected && s.game ? [{ t: 'sync-request' }] : [];
+      // A guest asks even from the lobby: the host may have started the game while it was away.
+      const out: DuoMessage[] = ev.connected && !s.connected && (s.game || !isHost(s)) ? [{ t: 'sync-request' }] : [];
       return { state: { ...s, connected: ev.connected }, out };
     }
     case 'message':

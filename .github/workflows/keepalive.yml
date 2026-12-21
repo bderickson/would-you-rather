@@ -1,23 +1,38 @@
 name: Supabase keep-alive
 
-# Free Supabase projects pause after a week without database activity.
-# One tiny read every 3 days keeps two-player online.
+# Free Supabase projects pause unless they see a few database requests each day over the past week:
+# https://supabase.com/docs/guides/platform/free-project-pausing
+# One read every 3 days wasn't enough (paused December 2026), so this does 3 reads, 4 times a day.
 on:
   schedule:
-    - cron: '0 15 */3 * *'
+    - cron: '17 */6 * * *'
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  actions: write # only for the re-enable step
 
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
       - name: Read the keepalive row
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          curl -fsS --retry 3 "$SUPABASE_URL/rest/v1/keepalive?select=id&limit=1" \
-            -H "apikey: $SUPABASE_ANON_KEY"
+          for i in 1 2 3; do
+            body=$(curl -fsS --retry 3 "$SUPABASE_URL/rest/v1/keepalive?select=id&limit=1" \
+              -H "apikey: $SUPABASE_ANON_KEY")
+            echo "read $i: $body"
+            # An empty list means the row or its read policy is gone.
+            [ "$body" != "[]" ]
+            sleep 5
+          done
+      # GitHub turns off schedules in public repos after 60 days without repo activity.
+      # Re-enabling the workflow is meant to restart that clock.
+      - name: Keep this schedule enabled
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/keepalive.yml/enable"
