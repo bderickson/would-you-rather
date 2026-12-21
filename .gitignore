@@ -3,4 +3,5 @@ dist
 .vercel
 .DS_Store
 .superpowers
-.env.local
+.env*
+!.env.example
