@@ -2,7 +2,7 @@
 
 A silly, mobile-first party game for settling the big questions, like whether you'd fight one horse-sized duck or a hundred duck-sized horses.
 
-**Play it:** https://would-you-rather-phi-pink.vercel.app
+**Play it:** https://wyr.derickson.me
 
 ![A split-screen question next to a two-player score screen](public/og.png)
 
