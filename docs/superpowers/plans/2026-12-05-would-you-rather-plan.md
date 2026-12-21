@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Repo `bderickson/would-you-rather`, **private**. Never public.
-- Vercel: login `personal`, scope `personal`. Never the work account.
+- Vercel: personal account only.
 - **Every GitHub/Vercel mutation (repo create, push, link, deploy, settings) is shown to Brian with what, why and how to undo, and runs only after his "yes".** Local file edits and commits don't need this.
 - Commit messages: no `Co-Authored-By` lines (Brian's rule overrides the default).
 - Sandbox: `git init`, `gh`, `vercel` run with the sandbox off. Push: `git -c credential.helper='!gh auth git-credential' push https://github.com/bderickson/would-you-rather.git main`. npm: prefix with `npm_config_cache=$TMPDIR/npm-cache`.
@@ -76,7 +76,7 @@ tests/*.test.ts           one file per module + questions.test.ts + app.test.ts
 - [ ] **Step 2:** Run `npm_config_cache=$TMPDIR/npm-cache npm install && npm test && npm run build`. Expected: 1 test passes, `dist/` builds.
 - [ ] **Step 3:** `git init -b main`, first commit `chore: scaffold would-you-rather`.
 - [ ] **Step 4 (approval):** Show Brian: `gh repo create bderickson/would-you-rather --private --source . --remote origin`, then the HTTPS push. Undo: `gh repo delete bderickson/would-you-rather`. Run after his "yes". Verify: `gh repo view bderickson/would-you-rather --json visibility` → `PRIVATE`.
-- [ ] **Step 5 (approval):** Show Brian: `vercel link --scope personal --project would-you-rather` (if the name is taken, ask him for an alternative), then `vercel --prod --scope …`. Undo: `vercel project rm would-you-rather --scope …`. Don't connect the Git integration yet (that's Task 9). Verify: the production URL loads the placeholder.
+- [ ] **Step 5 (approval):** Show Brian: `vercel link --project would-you-rather` (if the name is taken, ask him for an alternative), then `vercel --prod --scope …`. Undo: `vercel project rm would-you-rather --scope …`. Don't connect the Git integration yet (that's Task 9). Verify: the production URL loads the placeholder.
 - [ ] **Step 6:** Update the vault/memory pointer later via wrap-up. Not part of this task's commit.
 
 ### Task 2: Types, seeded RNG, picker

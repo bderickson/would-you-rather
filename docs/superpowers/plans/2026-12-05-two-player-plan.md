@@ -65,7 +65,7 @@ tests/identity.test.ts, tests/fakeNetwork.test.ts, tests/controller.test.ts, tes
 
 - [ ] **Step 1 (approval):** Ask Brian to create the project, or to approve Claude creating it in the dashboard via the in-app browser while signed in to his account. Name `would-you-rather`, region closest (US East), free plan. Undo: delete the project in Supabase settings. Brian provides the **Project URL** and the **anon/publishable key**. Both are public by design; never request the service-role key.
 - [ ] **Step 2:** Write `.env.local` (gitignored) and `.env.example` with `VITE_SUPABASE_URL=` / `VITE_SUPABASE_ANON_KEY=`.
-- [ ] **Step 3 (approval):** `vercel env add VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for **Production and Preview**, in scope `personal`. Undo: `vercel env rm`.
+- [ ] **Step 3 (approval):** `vercel env add VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for **Production and Preview**. Undo: `vercel env rm`.
 - [ ] **Step 4 (approval):** `gh secret set SUPABASE_URL` / `SUPABASE_ANON_KEY` on `bderickson/would-you-rather` for the keep-alive. Undo: `gh secret delete`.
 - [ ] **Step 5:** `npm i @supabase/supabase-js@^2` and commit `chore: supabase config for two-player` (no secrets in the diff; `git diff --cached | grep -i supabase.co` shows only `.env.example` placeholders).
 

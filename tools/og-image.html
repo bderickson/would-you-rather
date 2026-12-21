@@ -1,0 +1,50 @@
+<!doctype html>
+<!--
+  Source of public/og.png (link previews and the README). It renders the game's real screens.
+  With `npm run dev -- --port 5173` running:
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --hide-scrollbars \
+      --window-size=1200,630 --virtual-time-budget=4000 --screenshot=public/og.png \
+      http://localhost:5173/tools/og-image.html
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>OG image</title>
+    <style>
+      body { width: 1200px; height: 630px; overflow: hidden; display: flex; align-items: center; gap: 44px; padding: 0 56px; }
+      .words { flex: 1; }
+      .words .title { font-size: 92px; margin: 0 0 22px; }
+      .words p { font-size: 26px; line-height: 1.35; font-weight: 700; opacity: 0.85; margin: 0; }
+      .phone { width: 290px; height: 550px; border-radius: 34px; overflow: hidden; border: 6px solid #333; flex: none; }
+      .phone .screen { min-height: 0; height: 100%; }
+      .phone .half { font-size: 25px; }
+      .phone .chip { font-size: 10.5px; padding: 5px 8px; letter-spacing: 0.5px; white-space: nowrap; }
+      .phone .big { font-size: 46px; }
+    </style>
+  </head>
+  <body>
+    <div class="words">
+      <h1 class="title"><span>Would</span><span>You</span><span class="accent">Rather?</span></h1>
+      <p>Ten silly questions.<br />One phone or two.</p>
+    </div>
+    <div class="phone" id="question"></div>
+    <div class="phone" id="score"></div>
+    <script type="module">
+      import '../src/styles.css';
+      import bank from '../src/data/questions.json';
+      import { doneScreen } from '../src/play/gameScreens.ts';
+      import { COLOR_PAIRS } from '../src/ui/colors.ts';
+      import { questionScreen } from '../src/ui/screens.ts';
+
+      const noop = () => {};
+      const questions = bank.slice(0, 10);
+      document.getElementById('question').append(
+        questionScreen({ question: bank[0], difficulty: bank[0].difficulty, round: 6, total: 10, matched: 5, colors: COLOR_PAIRS[0], onAnswer: noop, onHome: noop, status: 'Sam has picked' }).root,
+      );
+      const results = questions.map((q, round) => ({ round, mine: 'a', theirs: round === 0 || round === 4 ? 'b' : 'a' }));
+      document.getElementById('score').append(
+        doneScreen({ results, questions, peerName: 'Sam', difficulty: 'easy', canChoose: true, names: ['Brian', 'Sam'], onNext: noop, onReplay: noop, onHome: noop, homeLabel: 'Leave' }),
+      );
+    </script>
+  </body>
+</html>

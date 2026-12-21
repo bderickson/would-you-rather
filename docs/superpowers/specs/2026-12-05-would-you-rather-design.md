@@ -35,7 +35,7 @@ A wrong answer resets the streak to zero. Difficulty sets how long the streak mu
 
 ## Constraints
 
-- **Hosting:** Vercel (personal login `personal`, scope `personal`). Later backend: Supabase only. These are org policy for personal projects.
+- **Hosting:** Vercel (personal account). Later backend: Supabase only. These are org policy for personal projects.
 - **Repo:** `bderickson/would-you-rather`, **private**. Brian's GitHub is on the free plan, so branch protection isn't available on private repos and "PRs only" is by convention.
 - **Tooling:** Node 24.21.0 via asdf, so the repo needs `.tool-versions`. Same stack as `excuses`: Vite + TypeScript, Vitest.
 - **Sandbox:** `git init`, `gh` and `vercel` need the sandbox off. `git push` goes over HTTPS with gh credentials.
