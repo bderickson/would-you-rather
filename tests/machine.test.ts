@@ -338,3 +338,12 @@ describe('leaving', () => {
     expect(run(g, msg('h', { t: 'leave' })).state.phase).toBe('left');
   });
 });
+
+test('a sync with an impossible round is ignored', () => {
+  const { g } = started();
+  for (const round of [1e9, -1, 0.5, ROUNDS]) {
+    const r = run(g, msg('h', { t: 'sync', game: g.game, difficulty: 'easy', round, phase: 'picking', pick: null, results: [] }));
+    expect(r.state).toBe(g);
+    expect(r.out).toEqual([]);
+  }
+});

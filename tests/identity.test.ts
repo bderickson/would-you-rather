@@ -38,6 +38,7 @@ describe('identity', () => {
     const s = memoryStorage();
     s.setItem('wyr.duo.room.1234', JSON.stringify({ role: 'host', joinedAt: 7, game: { seed: 1, difficulty: 'easy', bankVersion: 'v' }, difficulty: 'easy', round: 3, streak: 2, phase: 'miss', myPick: 'a', last: null, savedAt: 1000 }));
     expect(loadRoom(s, '1234', 1001)).toMatchObject({ role: 'host', joinedAt: 7, game: null, phase: 'lobby', round: 0, results: [], myPick: null });
+    expect(loadRoom(s, '1234', 1000 + 24 * 3600 * 1000 + 1)).toBeNull();
   });
 
   test('null and throwing storage never throw', () => {

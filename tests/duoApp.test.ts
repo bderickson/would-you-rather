@@ -232,3 +232,32 @@ describe('two-player app', () => {
     expect(guest.text()).toContain('Brian');
   });
 });
+
+describe('small print', () => {
+  test('Enter submits the join code', async () => {
+    const d = device('Sam', 91);
+    mount(d, 91);
+    (d.$('[data-testid=join-code]') as HTMLInputElement).value = '12';
+    d.root.querySelector('form')!.requestSubmit();
+    expect(d.text()).toContain('Game codes are 4 digits.');
+  });
+
+  test('Enter submits the name on a join link', async () => {
+    const d = device('', 92);
+    mount(d, 92, { joinCode: '1234' });
+    d.root.querySelector('form')!.requestSubmit();
+    expect(d.text()).toContain('Enter a name');
+  });
+
+  test('without a clipboard the invite button shows the link instead of claiming it copied', async () => {
+    vi.stubGlobal('navigator', {});
+    const d = device('Brian', 93);
+    mount(d, 93);
+    d.click('[data-testid=create-game]');
+    await settle();
+    d.click('[data-testid=share-invite]');
+    await settle();
+    expect(d.$('[data-testid=share-invite]')!.textContent).toContain('#/join/');
+    vi.unstubAllGlobals();
+  });
+});

@@ -14,6 +14,12 @@ export function messageScreen(title: string, body: string | null, ...actions: (H
   );
 }
 
+/** A form, so Enter and the phone keyboard's Go key work too. */
+const submit = (fn: () => void) => (e: Event) => {
+  e.preventDefault();
+  fn();
+};
+
 export function nameField(value: string, error: string | null): { el: HTMLElement; input: HTMLInputElement } {
   const input = h('input', {
     class: 'field',
@@ -52,7 +58,7 @@ export function duoMenu(opts: {
     name.el,
     h('button', { class: 'go', 'data-testid': 'create-game', onclick: () => opts.onCreate(name.input.value) }, 'Create a game'),
     h('div', { class: 'label' }, 'Or join with a code'),
-    h('div', { class: 'row' }, code, h('button', { class: 'opt', 'data-testid': 'join-go', onclick: () => opts.onJoin(name.input.value, code.value.trim()) }, 'Join')),
+    h('form', { class: 'row', onsubmit: submit(() => opts.onJoin(name.input.value, code.value.trim())) }, code, h('button', { class: 'opt', 'data-testid': 'join-go' }, 'Join')),
     h('button', { class: 'link', 'data-testid': 'back', onclick: opts.onBack }, 'Back'),
   );
 }
@@ -64,8 +70,7 @@ export function joinNameScreen(opts: { code: string; error: string | null; onJoi
     'main',
     { class: 'screen menu' },
     h('h1', { class: 'title small' }, `Join game ${opts.code}`),
-    name.el,
-    h('button', { class: 'go', 'data-testid': 'join-go', onclick: () => opts.onJoin(name.input.value) }, 'Join'),
+    h('form', { class: 'stack', onsubmit: submit(() => opts.onJoin(name.input.value)) }, name.el, h('button', { class: 'go', 'data-testid': 'join-go' }, 'Join')),
     h('button', { class: 'link', 'data-testid': 'back', onclick: opts.onBack }, 'Back'),
   );
 }

@@ -75,8 +75,12 @@ export function mountDuo(root: HTMLElement, deps: DuoDeps): void {
     try {
       if (navigator.share) await navigator.share({ title: 'Would You Rather?', text: `Join my game: ${code}`, url });
       else {
-        await navigator.clipboard?.writeText(url);
-        shareLabel = 'Link copied';
+        try {
+          await navigator.clipboard.writeText(url);
+          shareLabel = 'Link copied';
+        } catch {
+          shareLabel = url; // No clipboard here: show the link so it can be typed or copied by hand.
+        }
         if (controller) render(controller.view());
       }
     } catch {

@@ -115,6 +115,7 @@ function onMessage(s: DuoState, from: string, m: DuoMessage): Result {
     case 'sync-request':
       return { state: s, out: [syncOf(s)] };
     case 'sync': {
+      if (!Number.isInteger(m.round) || m.round < 0 || m.round >= ROUNDS) return { state: s, out: [] };
       const sameGame = !!m.game && !!s.game && m.game.seed === s.game.seed;
       // Rounds only move forward within a game: never rewind to an older round, and tell the
       // other phone where we are instead. The host follows a guest that got further (host reloaded).
